@@ -2,11 +2,18 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
-## Unreleased
+## 0.22.0 "Kept Associations" — 2026-11-29
+
+A correctness release. An association is no longer removed on the strength of an identity mapping nobody verified: a heuristic, REVIEW_REQUIRED or UNVERIFIED mapping now leaves the result undetermined (RELATED) instead of clearing it, as TR-2026-01 §5.3 specifies. This changes verdicts; see Upgrade notes. Agent and MCP answers now name the cause behind every verdict. The research-readiness package (`research/`) lands on `main` with a CI job that regenerates every result and fails on any difference. No contract version change.
 
 ### Upgrade notes
 
 - **A heuristic identity mapping no longer removes an association (TR-2026-01 D16).** This changes verdicts. A reference resolved to another project only by a heuristic rule, or by a REVIEW_REQUIRED or UNVERIFIED mapping, is now RELATED (undetermined) against an event of any project. It is no longer UNKNOWN ("no association"). The rule is the one TR-2026-01 §5.3 specifies, and it now applies to project-wide and package-scoped events on the image path, and to release lines on the package path. Example: `docker.io/bitnami/postgresql:16` against a project-wide PostgreSQL event. A curated, VERIFIED mapping to another project still means no association. No pair of the evaluation case sets changes.
+
+### Added
+
+- **The research-readiness package (`research/`).** Protocol, threats to validity, labelling guide, scripts, results, tables, figures and a draft manuscript. `python research/scripts/reproduce.py --check` regenerates every output and fails on any difference, or when the committed results came from other source than the tree; a new `research` CI job runs it on Linux and Windows. The AI-panel labelling run in it is a sensitivity check, not independent labels, and the documents say so.
+- **Decision invariants I1–I8** (`conformance/invariants.py`), checked as properties on 12,000 seeded cases. The mutation campaign catches 23 of 23 mutants.
 
 ### Fixed
 
