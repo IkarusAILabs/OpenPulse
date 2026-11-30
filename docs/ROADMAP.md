@@ -16,6 +16,8 @@ Status words used in this document: DONE, ACTIVE, VALIDATION, NEXT, FUTURE, RESE
 
 ## Re-baseline 2026-10-30: research track R takes precedence
 
+**Owner decision 2026-11-29: the TR-2026-01 journal version is set aside.** Its open protocol (R-A2) stays as written and is not archived; the missing factorial policies (L₀, L_K, X_K, T₀) are not built, and R-C's held-out study and R-D wait with it. TR-2026-01 itself stays published as a technical report with its current claims. Research effort goes to the track T study instead. Nothing in the frozen evaluation (`evaluation/`, the freeze tags) changes.
+
 An external recommendation on TR-2026-01 (assessment: `papers/tr-2026-01/RECOMMENDATION_ASSESSMENT.md`) concludes that the report is a sound specification and implementation audit, but not yet a competitive journal submission. Its missing piece is evidence that completeness-aware decisions are *better* than simpler alternatives. We accept that conclusion. Until the journal submission, **track R below is the priority**. Everything else is either a prerequisite for R or waits.
 
 - Target: "Level 2", an empirically strengthened manuscript. It needs a precise contribution, independent validation, labelled historical cases and a comparative evaluation. Level 3 (multiple ecosystems, longitudinal and practitioner studies) is not a prerequisite.
@@ -28,7 +30,7 @@ An external recommendation on TR-2026-01 (assessment: `papers/tr-2026-01/RECOMME
 STATUS: ACTIVE
 
 - [ACTIVE] **R-A1:** State the contribution as a testable model: when a negative applicability verdict is justified (scope typing, completeness with a basis, exact vs envelope, identity, freshness). Claim the model and its evaluation. Do not claim completeness reasoning or three-valued logic as new.
-- [DONE 2026-10-31 as an open protocol] **R-A2:** The registration is complete in `evaluation/REGISTRATION.md`, and the registered analysis is implemented in `evaluation/registration.py`, with frozen constants and tests. It also implements S3, G4, W1–W3 and D1–D2, and sets the stopping rule and the inclusion criteria. The single author will not archive or run it alone, because it needs independent annotators. It is offered to independent teams, who register it in their own name (REGISTRATION, "Who runs it").
+- [DONE 2026-10-31 as an open protocol; SET ASIDE 2026-11-29, owner] **R-A2:** The registration is complete in `evaluation/REGISTRATION.md`, and the registered analysis is implemented in `evaluation/registration.py`, with frozen constants and tests. It also implements S3, G4, W1–W3 and D1–D2, and sets the stopping rule and the inclusion criteria. The single author will not archive or run it alone, because it needs independent annotators. It is offered to independent teams, who register it in their own name (REGISTRATION, "Who runs it").
   - **Primary:** C vs B. H1 is safety: event-level false-clear share, δ 0.05, ≥ 60 events. H2 is a resolution gain of ≥ 0.10.
   - **Secondary**, Holm-corrected: C vs V equivalence within ±0.05; A vs C false clears; C vs R resolution (S3).
   - **Guardrails:** silent misses ≤ 0.02; unresolved ≤ B + 0.05; per-class flag above 0.60; C's median W1 ≤ B's (G4).
@@ -79,7 +81,7 @@ STATUS: ACTIVE
 - [LATER, only if R-C needs it] Ecosystem expansion beyond the current three change classes on two platforms.
 
 ### R-C — Empirical evaluation
-STATUS: NEXT for the held-out study, which waits on an independent team to register and run the R-A2 open protocol. R-C0, the exploratory retrospective study, is done.
+STATUS: SET ASIDE 2026-11-29 (owner) for the held-out study, which waits on an independent team to register and run the R-A2 open protocol. R-C0, the exploratory retrospective study, is done.
 
 - [ACTIVE 2026-10-30, design awaiting approval] **R-C0:** Retrospective study on real historical changes. It answers the recommendation's Priority 2. It is exploratory, reported separately, and never pooled with the registered result.
   - Rules: `evaluation/retrospective/DESIGN.md`. Screened candidates: `evaluation/retrospective/SHORTLIST.md`, with 27 of 33 included or provisional across 6 classes.
@@ -92,7 +94,7 @@ STATUS: NEXT for the held-out study, which waits on an independent team to regis
 - Pre-commitment: the result decides the claim. "Fewer false clears at the cost of more abstentions" and "no better than the strong baseline" are both reportable outcomes. Neither is repaired by adding features.
 
 ### R-D — Paper revision and submission
-STATUS: FUTURE (after R-C)
+STATUS: SET ASIDE 2026-11-29 (owner; was FUTURE, after R-C)
 
 - **R-D1:** Rewrite the introduction and contributions around the demonstrated gap. Every major claim cites an R-C result or is removed.
 - **R-D2:** Reproducibility package: a tagged, archived release (DOI) containing the dataset with its SHA-256, the protocol version, the harness, raw results, ground-truth construction notes, and examples of wrong and unresolved decisions.

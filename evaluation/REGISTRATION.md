@@ -1,5 +1,7 @@
 # Registration: completeness-aware applicability decisions (TR-2026-01 evaluation)
 
+**Set aside by the owner, 2026-11-29:** the TR-2026-01 journal version is not being pursued for now, so this protocol is not archived and the missing policies below are not being built. It stays open, unchanged, for any team that wants to run it.
+
 **Status: an open protocol (drafted 2026-10-30, amended 2026-10-30 and twice on 2026-10-31, §12), not archived.** This document becomes a registered protocol only when a team archives it, with its fields completed, on OSF Registries or Zenodo (DOI) **before any held-out label exists**. Until then it is a draft and may change. After archiving, any change is an amendment (§11).
 
 **Not archivable yet: the factorial cells are not implemented (amendment of 2026-10-31, after the thirteenth review, §12).** The policies L₀, L_K, X_K and T₀ (§2) and the frozen catalogue snapshot they read (§10) are specified but have no code. X_K is the comparator of S3 (§4), so the registered analysis cannot run until they exist. Apart from that, only the archiving fields remain.
