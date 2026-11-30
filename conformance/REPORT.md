@@ -1,5 +1,7 @@
 # Conformance and differential results — TR-2026-01
 
+> **Note, 2026-11-30 (audit F-14).** This report records the run made for TR-2026-01 (3,995-case matrix, 19 mutants). The current figures, after the research-readiness round (#365, v0.22.0), are a **6,195-case matrix** (6,123 conform, 72 a documented label difference), **100,000 randomised cases**, eight decision invariants on **12,000 generated cases**, and **23 of 23** re-injectable mutants caught (26 known defects, 3 not re-injectable): `research/FINAL_REPORT.md`, `conformance/results/`. The text below is left as recorded.
+
 Run from the repository root:
 
 ```bash
