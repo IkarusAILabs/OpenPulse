@@ -44,17 +44,17 @@ GATED, BLOCKED: people, LATER.
 | # | Working title | Form | Rests on | Status |
 |---|---|---|---|---|
 | O-1 | **Evidence Before Impact** (TR-2026-01) | Technical report, arXiv + Zenodo | `papers/tr-2026-01/`, `ARXIV.md` | GATED: F-03 disclosure; Zenodo DOI |
-| O-2 | Journal manuscript (tentative: *Beyond Vulnerability Advisories*) | Journal article | `research/paper/`, `research/` package | BLOCKED: people (R4 independent labels) |
-| O-3 | **False clears: the error dependency tools must not make** | Practitioner article (companion to O-1/O-2) | TR-2026-01 §§1, 4, retrospective; `research/paper/README.md` (companion suggested) | GATED: O-1 posted |
+| O-2 | Journal manuscript (tentative: *Beyond Vulnerability Advisories*) | Journal article | `research/paper/`, `research/` package | SET ASIDE 2026-11-29 (#367, owner) |
+| O-3 | **False clears: the error dependency tools must not make** | Practitioner article (companion to O-1) | TR-2026-01 §§1, 4, retrospective; `research/paper/README.md` (companion suggested) | GATED: O-1 posted |
 | O-4 | Prevalence of upstream source changes (npm, PyPI, Go) | Journal article | `papers/prevalence/` | BLOCKED: people (§6 ratings) |
 | O-4b | **Archived, relocated, unreachable: the risk advisories don't record** | Blog | `papers/prevalence/data/main/RESULTS.md` | GATED: raw data on Zenodo; then READY for RQ1, RQ2, RQ4. RQ3 GATED on Task B ratings |
-| O-5 | **Test against the specification, not against your past outputs** | Blog; short paper | `research/FINAL_REPORT.md`, `conformance/`, TR-2026-01 §Q2c | READY once `conformance/REPORT.md` is refreshed (F-14) |
+| O-5 | **Test against the specification, not against your past outputs** | Blog; part of SafeAI X-4 | `research/FINAL_REPORT.md`, `conformance/`, TR-2026-01 §Q2c | READY (F-14 note added to `conformance/REPORT.md` 2026-11-30) |
 | O-6 | **What is documented, and what is not, in AI-agent supply-chain attacks** | Blog / evidence review | `docs/research/TRACK_T_PHASE0.md` threat-evidence table | READY |
 | O-7 | **What provenance and lookalike signals look like on real packages** | Blog | `benchmarks/results/trust.json` (v0.15.0) | GATED: Track T Part A archived |
 | O-8 | Track T registered study results | Paper | `docs/research/TRACK_T_STUDY_PROTOCOL.md` | LATER |
 | O-9 | Agent dependency-decision experiment (E4) | Paper | ROADMAP E4 | LATER |
-| O-10 | **Killing three of our own discoveries** | Blog | `docs/DISCOVERIES.md` (confirm-or-kill ledger, retracted cases 3–5), `docs/LEAD_TIME_CASES.md` | READY |
-| O-11 | **Auditing the statistics in your own evaluation pipeline** | Blog; short methods note | `research/RESEARCH_READINESS_AUDIT.md` F-04, F-05, F-06 (fixed on `main` in v0.22.0) | READY |
+| O-10 | **Killing three of our own discoveries** | Blog; part of SafeAI X-4 | `docs/DISCOVERIES.md` (confirm-or-kill ledger, retracted cases 3–5), `docs/LEAD_TIME_CASES.md` | READY |
+| O-11 | **Auditing the statistics in your own evaluation pipeline** | Blog; part of SafeAI X-4 | `research/RESEARCH_READINESS_AUDIT.md` F-04, F-05, F-06 (fixed on `main` in v0.22.0) | READY |
 
 ### O-1 — TR-2026-01
 
@@ -114,9 +114,8 @@ GATED, BLOCKED: people, LATER.
   matrix or the randomised differential; F1 (PyPI `redis` under a Redis
   EOL event) was invisible to all of them, because the oracle takes
   identity as given. Both belong in the piece.
-- **Before publishing.** `conformance/REPORT.md` still leads with 3,995
-  cases and 19 mutants (audit F-14); refresh it, so readers who follow
-  the link see 6,195 and 23.
+- `conformance/REPORT.md` now opens with a dated note giving 6,195
+  cases and 23 mutants (F-14), above the original record.
 
 ### O-6 — Evidence review of agent supply-chain threats
 
@@ -164,11 +163,12 @@ GATED, BLOCKED: people, LATER.
 
 ## Order
 
-1. Now: O-6, O-11, O-10; O-5 after the F-14 refresh; O-4b (RQ1, RQ2,
-   RQ4) once the raw data is on Zenodo.
+1. Now: O-6. O-5, O-10 and O-11 go into SafeAI X-4 (experience paper,
+   FSE 2027 Industry Papers, 23 Jan 2027), and the blog posts are cut
+   from it. O-4b (RQ1, RQ2, RQ4) once the raw data is on Zenodo.
 2. After F-03 and the DOI: O-1, then O-3.
 3. After Track T Part A is archived: O-7.
-4. As labellers and raters arrive: O-4, O-2.
+4. As raters arrive: O-4. (O-2 set aside, #367.)
 5. Later: O-8, O-9.
 
 The critical path is the same as SafeAI's: independent labellers and
