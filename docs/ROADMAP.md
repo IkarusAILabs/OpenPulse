@@ -99,6 +99,7 @@ STATUS: SET ASIDE 2026-11-29 (owner; was FUTURE, after R-C)
 - **R-D1:** Rewrite the introduction and contributions around the demonstrated gap. Every major claim cites an R-C result or is removed.
 - **R-D2:** Reproducibility package: a tagged, archived release (DOI) containing the dataset with its SHA-256, the protocol version, the harness, raw results, ground-truth construction notes, and examples of wrong and unresolved decisions.
 - **R-D3:** Choose the venue from the finished contribution, not before.
+- **R-D4 (added 2026-11-30):** Companion publications. Shorter pieces the work already supports (testing against the specification, the threat-evidence review, the prevalence blog) and the practitioner companion to TR-2026-01, each with its gate: `docs/PUBLICATIONS.md`. They never pre-empt a registered study or report a frozen evaluation's re-run as its result.
 
 ### What track R pauses or defers
 
@@ -298,6 +299,8 @@ Banned as primary success metrics: projects monitored, collectors, findings, lif
 ## Research artefacts per milestone
 
 Every major milestone produces at least one of: benchmark, dataset, schema, evidence contract, case study, reproducibility package, technical report, academic paper, reference implementation. This is what makes OpenPulse a research instrument, not a prototype.
+
+What is published from these artefacts, when, and behind which gate: `docs/PUBLICATIONS.md`.
 
 ## External developments review (2026-10-28)
 
