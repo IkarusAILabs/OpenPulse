@@ -401,6 +401,23 @@ No contract version change is planned: evidence contract 2.4.0 already carries e
 
 **Exit:** a deprecated, yanked or relicensed dependency in a project's own files is reported from verifiable registry evidence, and a weekly scheduled run of the Action reports a repository or registry change once, when it is first seen, with the history it was seen in.
 
+## Phase 16 — 2027 alignment (proposed 2026-12-06; awaits decision 21) — NEXT
+
+Goal: put what already ships in front of users, and connect OpenPulse's dependency evidence to SafeAI's agent authority evidence through a contract, as `docs/ROADMAP.md` "2027 direction" sets out. No verdict semantics change and nothing in the frozen evaluation changes.
+
+| # | Item | Size | Depends on | Status |
+|---|---|---|---|---|
+| A1 | **PyPI release.** Register the Trusted Publisher and let the V1 workflow publish `ikarus-openpulse` (D2); update the install docs from the pinned git install to `pip install ikarus-openpulse` once it resolves | S | decision 7 | BLOCKED (owner) |
+| A2 | **Marketplace listing** of the Action (R4) | S | decision 3 | BLOCKED (owner) |
+| A3 | **Agent-to-dependency attribution interface (design note).** The fields OpenPulse needs from SafeAI per pull request (agent identity, the dependency routes it holds, the files it changed) and the fields it returns (trust statuses, applicability verdicts, evidence references), on top of the evidence contract consumer (v0.19.0). Design only; no code until decision 22 | S | decision 21 | NEXT |
+| A4 | **Insufficient-evidence outcome (design note).** How `gate`, `check --policy` and `attest --policy` report "could not establish" as its own outcome next to pass and violation, without changing today's fail-closed default or exit codes for existing users | S | decision 21 | NEXT |
+| A5 | **Upstream change ledger as a dataset.** Export the evidence-gated non-lifecycle events behind the monthly reports as a dated, versioned dataset with a data card, alongside `reports/` | M | decision 23 | NEXT |
+| A6 | **SBOM lifecycle fields (design note).** Which CycloneDX/SPDX fields carry support level and end-of-support date, and how `UNKNOWN` is represented. No compliance claim | S | — | LATER |
+
+Held until a design partner asks: hosted M6 surfaces (dashboards, hosted notifications, portfolio monitoring), new trust indicators outside the registered track T study, and new lockfile ecosystems (#153).
+
+**Exit:** `pip install ikarus-openpulse` works; the attribution interface and the insufficient-evidence outcome have approved design notes; the first ledger dataset is published with its data card.
+
 ## Track T research — star-history indicators and the track T study (author-run, AI-assisted; started 2026-11-03) — ACTIVE
 
 Goal: the two track T items that needed data or a study, done by an AI assistant where that is sound (owner, 2026-11-03). Independence is not claimed: labels come from published third-party records, thresholds are frozen on organic data before any positive is read, and the protocol is registered by a named author before the run. R-C (track R's held-out evaluation) stays with an independent human team; AI only prepares it.
@@ -464,6 +481,9 @@ These compete for reviewer time, not for the same files:
 | 18 | Use StarScout's flagged-repository lists as fake-star labels, kept local (git-ignored) and published only as aggregates, as its authors ask — **decided 2026-11-29: yes**; Q-A runs as written | TR1's positives, TR6 |
 | 19 | v0.20.0 scope (Phase 14): change evidence beyond lifecycle (repository history, license changes, deprecation), no contract version change — **decided 2026-11-08: approved** | C1–C6 |
 | 20 | v0.21.0 scope (Phase 15): the v0.20 checks for a project's own dependencies, Action history between runs, scheduled repository observation, new-only reporting and delivery; no contract version change planned — **decided 2026-11-09: approved** | W1–W6 |
+| 21 | Adopt the 2027 direction in `docs/ROADMAP.md` (Phase 16 scope, and holding M6 hosted surfaces and new indicators until a design partner asks) — open | A3–A5 |
+| 22 | Agent-to-dependency attribution: approve the interface design note before any code, and agree it with SafeAI's D-3 — open | A3 code |
+| 23 | Licence for the upstream change ledger dataset (e.g. CC BY 4.0) and where it is published (repository, Zenodo or both) — open | A5 |
 
 ## Risks
 
