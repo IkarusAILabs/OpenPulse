@@ -10,9 +10,32 @@
 
 Use this framing without claiming that the combined model is already proven. The combined assurance experiment is hypothesised, not established.
 
-Status (2026-11-02): track T is being implemented release by release (v0.12.0 to v0.22.0 released); see the track T section and `docs/NEXT_PHASES.md`. Status (2026-11-01): **product development continues alongside track R** (owner decision; see "Amendment 2026-11-01" below). v0.9.0 "Anchored Trust" and v0.10.0 "Verified Releases & Safe Gates" are released; M6 is no longer paused. Status (2026-10-31): track T, AI Dependency Trust Assurance, is added as a planned, separate future study (see below). It changes neither track R nor R's precedence. Status (2026-10-30): research track R (below) takes precedence until the TR-2026-01 journal submission. Earlier status (2026-10-28): v0.7.0 "Channels" released (MCP server for AI coding agents, DefectDojo export, Dependency-Track upload, release-line verdict fix #133, install name `ikarus-openpulse`); v0.7.1 adds collector response caps (#155) and hash-locked installs (#156); Phase A correctness and leak fixes merged (#112, #113, #115–#120); intelligence schema 0.5.0, evidence contract v1.1, CI on Linux + Windows, deterministic SBOM archived. Test count is reported by CI. Next phases: `docs/NEXT_PHASES.md`. This reset supersedes the 2026-10-02 M1–M8 sequence: the milestones below re-baseline it against implementation reality and the research programme, they do not discard it.
+Status (2026-12-06): 2027 priorities added in "2027 direction" below; nothing is removed. Status (2026-11-02): track T is being implemented release by release (v0.12.0 to v0.22.0 released); see the track T section and `docs/NEXT_PHASES.md`. Status (2026-11-01): **product development continues alongside track R** (owner decision; see "Amendment 2026-11-01" below). v0.9.0 "Anchored Trust" and v0.10.0 "Verified Releases & Safe Gates" are released; M6 is no longer paused. Status (2026-10-31): track T, AI Dependency Trust Assurance, is added as a planned, separate future study (see below). It changes neither track R nor R's precedence. Status (2026-10-30): research track R (below) takes precedence until the TR-2026-01 journal submission. Earlier status (2026-10-28): v0.7.0 "Channels" released (MCP server for AI coding agents, DefectDojo export, Dependency-Track upload, release-line verdict fix #133, install name `ikarus-openpulse`); v0.7.1 adds collector response caps (#155) and hash-locked installs (#156); Phase A correctness and leak fixes merged (#112, #113, #115–#120); intelligence schema 0.5.0, evidence contract v1.1, CI on Linux + Windows, deterministic SBOM archived. Test count is reported by CI. Next phases: `docs/NEXT_PHASES.md`. This reset supersedes the 2026-10-02 M1–M8 sequence: the milestones below re-baseline it against implementation reality and the research programme, they do not discard it.
 
 Status words used in this document: DONE, ACTIVE, VALIDATION, NEXT, FUTURE, RESEARCH, PAUSED. Research claims are additionally qualified as observed, implemented, validated, hypothesised, or planned — hypotheses are never described as established capabilities.
+
+## 2027 direction (added 2026-12-06)
+
+This section sets priorities for 2027. Every milestone, track, decision and release record below stays as written. Commercial plans (pricing, targets, effort) are kept out of this public roadmap; it records product scope and status only.
+
+OpenPulse stays a standalone open project with its own question: *can we trust this dependency, what changed upstream, and does that change affect our actual software?* It keeps both halves: before installation (track T) and after installation (M2, M5, M6). The roadmap principles are unchanged: no EOL database, no generic SCA, no health score, no AI in the decision path.
+
+**Priority order for 2027.**
+
+1. **Reach users.** Publish `ikarus-openpulse` on PyPI (D2, owner decision 7) and list the Action on the Marketplace (R4). Both have waited since October; until they land, every other feature reaches almost no one.
+2. **Agent-to-dependency attribution with SafeAI (M8, M9 first step).** For each dependency a pull request adds: which agent and change introduced it, whether the agent held authority to change dependencies (SafeAI's `dependency` dimension), whether it passed the trust policy (`gate`), and, later, which upstream changes affected it (scheduled watch, v0.21.0). Built through an interface contract and the existing evidence contract consumer (v0.19.0), never a coupled runtime. Status: NEXT (interface); the combined decision stays RESEARCH.
+3. **Upstream change ledger (M2, M3).** Publish the evidence-gated record of non-lifecycle changes (distribution and registry moves such as Bitnami, licence changes, ownership and repository moves, deprecations) as a dated, citable open dataset alongside the monthly reports. Status: NEXT.
+4. **Lifecycle evidence for SBOMs.** Map OpenPulse lifecycle and support verdicts onto CycloneDX/SPDX fields that SBOM consumers ask for (support level, end-of-support date), with `UNKNOWN` kept as unknown. Context: FDA premarket guidance asks for support status per component; the EU CRA makes support periods a manufacturer obligation. OpenPulse makes no compliance claim. Status: RESEARCH (design note first).
+5. **An explicit insufficient-evidence outcome** in `gate`, `check --policy` and `attest --policy`, aligned with SafeAI's planned `insufficient-evidence` outcome, so "could not check" is a decision of its own rather than a usage error. Today it is expressed through fail-closed behaviour and `unchecked:`. Status: NEXT (design), additive.
+
+**Held, not removed.**
+
+- **Track T:** existing checks are maintained, and the registered study (TR5–TR7) continues. No new detection indicators beyond the study: malicious-package *detection* stays out of scope (T-F1), and fast malware response belongs to dedicated vendors and registries.
+- **M6 hosted surfaces** (hosted dashboards, a hosted notification service, portfolio monitoring): only when a design partner asks. The Action-based scheduled watch (v0.21.0) is the supported way to monitor.
+- **M7 Intelligence Network:** FUTURE, unchanged.
+- **New ecosystems:** only on demand (#153 stays open).
+
+**Combined assurance (research hypothesis, not a capability).** An AI-made change may be reviewed faster and more safely when dependency evidence and agent authority evidence are combined under one deterministic policy. This is M9, to be run on design-partner repositories as well as curated scenarios. No claim is made until a working integration exists and the evaluation is published.
 
 ## Re-baseline 2026-10-30: research track R takes precedence
 
