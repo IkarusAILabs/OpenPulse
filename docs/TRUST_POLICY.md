@@ -66,6 +66,28 @@ Each condition is one trust check reaching one status. The labels come from the 
 - **When it fails:** a violation prints `policy: PROHIBITED <condition>: <ecosystem>:<name>==<version>` with the check's fixed statement. The run exits 1 **after** every output is written (contracts, SARIF, DefectDojo, digest, webhook), alongside `--fail-on`.
 - **Model-free:** the same files and the same source answers give the same decision.
 
+### The policy outcome (v0.23.0, Phase 16 A4)
+
+`openpulse gate` ends with one line naming the outcome (`check --policy` and `attest --policy` follow in the next step):
+
+| Outcome | Meaning |
+|---|---|
+| `PASS` | Every check the policy asks about ran for every dependency it applies to, and none holds |
+| `VIOLATION` | A prohibited condition holds (also when other checks did not run) |
+| `INSUFFICIENT_EVIDENCE` | No violation, but something the policy asks about could not be established |
+
+`policy outcome: INSUFFICIENT_EVIDENCE (3 not established: 2 check_not_run, 1 ecosystem_not_covered)` names what could not be established, by reason:
+
+| Reason | When | Changes the outcome |
+|---|---|---|
+| `check_not_run` | A prohibited check applied and its source did not answer | Yes |
+| `budget_spent` | The lookup budget ran out before the check | Yes |
+| `ecosystem_not_covered` | The policy has a rule for a package whose ecosystem has no trust or digest check (every ecosystem except PyPI and npm today) | Yes |
+| `file_unreadable` | A named file could not be read | Yes |
+| `entry_unpinned` | An entry is not exactly pinned | No (listed only) |
+
+**No exit code changes.** `check_not_run` and `budget_spent` fail the gate as before (unless `unchecked: pass`), `file_unreadable` exits 2 as before, and `ecosystem_not_covered` is reported without failing, so PHP, .NET and Rust gates do not start failing. Every existing output line stays as it was, except one: the pass line no longer counts such a package as checked, for example `gate: passed (5 dependencies; 0 checked, 5 not covered by the policy's checks)`. The design and what comes next are in [`docs/INSUFFICIENT_EVIDENCE.md`](INSUFFICIENT_EVIDENCE.md).
+
 ## Before install: `openpulse gate`
 
 `openpulse gate FILE...` applies the policy to dependency files on their own (track T, T-E2, v0.15.0). It needs no events, because it checks trust, not upstream changes. Run it where dependencies enter, before anything is installed:
@@ -95,7 +117,7 @@ The gate judges files as they are when it runs. `--receipt receipt.json` records
 openpulse gate requirements.txt poetry.lock --base-ref origin/main --receipt gate-receipt.json
 ```
 
-A receipt is a JSON document (`receipt_version` `1.0`) with a fixed set of fields:
+A receipt is a JSON document (`receipt_version` `1.1`; 1.0 before v0.23.0) with a fixed set of fields:
 
 | Field | Meaning |
 |---|---|
@@ -105,7 +127,9 @@ A receipt is a JSON document (`receipt_version` `1.0`) with a fixed set of field
 | `files` | every named file: `path` (normalised, forward slashes), `sha256`, and `status` `gated`, `unreadable` or `missing` |
 | `policy`, `private_names` | path and SHA-256 of the policy and private-name list used, or `null` |
 | `base` | `{"ref": ...}`, `{"files": [{path, sha256}]}`, or `null` without a base |
-| `counts` | dependencies read, added or changed (`null` without a base), violations, unchecked checks |
+| `counts` | dependencies read, added or changed (`null` without a base), violations, unchecked checks, and items not established that change the outcome (`not_established`, 1.1) |
+| `outcome` | `PASS`, `VIOLATION` or `INSUFFICIENT_EVIDENCE` (1.1; `null` without a policy) |
+| `insufficient` | what could not be established (1.1): `reason`, `condition`, `check`, `dependency` label and `counted`, never a statement |
 | `violations` | each violation's `condition`, `check`, `status` and `dependency` label |
 
 - **Hashed once, judged once:** each file is hashed before it is read and again after. A file that changed in between is an error (exit 2), so a receipt never names bytes the gate did not judge.

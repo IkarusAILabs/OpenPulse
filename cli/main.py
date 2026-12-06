@@ -643,6 +643,7 @@ def _policy_violations(
     base_lockfile=None,
     private_names=None,
     fail_unchecked=False,
+    insufficient=None,
 ):
     """Every policy violation across the run's dependencies, deterministically.
 
@@ -656,8 +657,15 @@ def _policy_violations(
     budget) is unchecked: with ``fail_unchecked`` (``openpulse gate``, unless
     the policy says ``unchecked: pass``) each one is a violation; otherwise
     the count is printed.
+
+    ``insufficient``, a list, receives what the run could not establish
+    (A4, ``core.policy_outcome``): every unchecked check, whether or not it
+    is a violation here, and every package in an ecosystem the policy's
+    checks do not cover (they exist for PyPI and npm only). The returned
+    violations are unchanged by it.
     """
     from core import agent_tools, registry_existence
+    from core import policy_outcome as _outcome
     from core import trust_policy as _policy
 
     if loaded is None:
@@ -708,6 +716,29 @@ def _policy_violations(
             and registry_existence.ecosystem_of(dep.get("ecosystem")) in ("PyPI", "npm")
             and (base_keys is None or agent_tools._dependency_key(dep) not in base_keys)
         )
+        if (
+            insufficient is not None
+            and loaded.rules
+            and dep.get("kind") == "package"
+            and registry_existence.ecosystem_of(dep.get("ecosystem")) not in ("PyPI", "npm")
+            and (base_keys is None or agent_tools._dependency_key(dep) not in base_keys)
+        ):
+            # Every trust and digest check exists for PyPI and npm only: a
+            # rule that applies to this package was not evaluated (A4).
+            uncovered = [
+                rule.condition
+                for rule in loaded.rules
+                if not rule.packages or _policy._matches(rule.packages, dep)
+            ]
+            if uncovered:
+                insufficient.append(
+                    _outcome.item(
+                        _outcome.ECOSYSTEM_NOT_COVERED,
+                        _policy._label(dep),
+                        condition=", ".join(uncovered),
+                        detail=f"no trust or digest check exists for {dep.get('ecosystem')}",
+                    )
+                )
         if gated and loaded.needs_trust:
             private = agent_tools._is_private(dep, private_names)
             unchecked += [
@@ -730,6 +761,8 @@ def _policy_violations(
                         )
                     )
                     break
+    if insufficient is not None:
+        insufficient += [_outcome.from_unchecked(v) for v in unchecked]
     if fail_unchecked and loaded.unchecked == "fail":
         violations += unchecked
     elif unchecked:
@@ -740,6 +773,14 @@ def _policy_violations(
             err=True,
         )
     return violations
+
+
+def _skipped_label(message, fallback):
+    """The `name` a reader's skip message starts with, else ``fallback``."""
+    text = str(message)
+    if text.startswith("`") and "`" in text[1:]:
+        return text[1 : text.index("`", 1)]
+    return str(fallback)
 
 
 def _digest_set(locked):
@@ -1038,6 +1079,7 @@ def gate_command(
 
     from core import agent_tools, gate_receipt
     from core import dependency_confusion as _confusion
+    from core import policy_outcome as _outcome
     from core import trust_policy as _trust_policy
 
     if required and not verify_receipts:
@@ -1074,8 +1116,15 @@ def gate_command(
     names = _private_name_list(private_names) if loaded is not None else None
     files: list[dict[str, Any]] = []
     violations: list[dict[str, Any]] = []
+    insufficient: list[dict[str, Any]] = []
     unreadable: list[str] = []
     checked = added = 0
+
+    def result() -> str:
+        # An unchecked check that fails the gate is reported as a violation
+        # line (unchanged), but it is not evidence that a condition holds.
+        real = [v for v in violations if not str(v.get("condition", "")).startswith("unchecked ")]
+        return _outcome.outcome(real, insufficient)
 
     def finish(decision: str) -> None:
         if not receipt_out:
@@ -1103,6 +1152,8 @@ def gate_command(
             dependencies=checked,
             added=added if (base_ref or base_paths) else None,
             violations=violations,
+            outcome=result() if loaded is not None else None,
+            insufficient=insufficient,
         )
         try:
             gate_receipt.write(receipt, receipt_out)
@@ -1138,12 +1189,20 @@ def gate_command(
                 _echo(f"gate: {path}: cannot be read as a dependency file: {e}", err=True)
                 entry["status"] = "unreadable"
                 unreadable.append(path)
+                insufficient.append(
+                    _outcome.item(_outcome.FILE_UNREADABLE, entry["path"], detail="unreadable")
+                )
                 continue
             if gate_receipt.sha256_file(path) != entry["sha256"]:
                 # What was judged is not what the receipt would name: fail closed.
                 _echo(f"gate: {path}: changed while it was being gated", err=True)
                 entry["status"] = "unreadable"
                 unreadable.append(path)
+                insufficient.append(
+                    _outcome.item(
+                        _outcome.FILE_UNREADABLE, entry["path"], detail="changed while gated"
+                    )
+                )
                 continue
             entry["status"] = "gated"
             if kind == "images":
@@ -1151,6 +1210,10 @@ def gate_command(
                 # A requirements file of unpinned names lands here too.
                 skipped = [f"`{d['ref']}`: not an exactly pinned package" for d in deps]
                 deps = []
+            insufficient.extend(
+                _outcome.item(_outcome.ENTRY_UNPINNED, _skipped_label(message, entry["path"]))
+                for message in skipped
+            )
             if skipped:
                 _echo(
                     f"gate: {path}: {len(skipped)} entr{'y' if len(skipped) == 1 else 'ies'} "
@@ -1189,8 +1252,10 @@ def gate_command(
                 base_lockfile,
                 private_names=names,
                 fail_unchecked=True,
+                insufficient=insufficient,
             )
     if _report_violations(violations):
+        _echo(_outcome.summary_line(result(), insufficient), err=True)
         finish("failed")
         raise SystemExit(1)
     if unreadable:
@@ -1199,11 +1264,27 @@ def gate_command(
             "them was checked; fix or remove them, or leave them out of the gate",
             err=True,
         )
+        _echo(_outcome.summary_line(result(), insufficient), err=True)
         finish("error")
         raise SystemExit(2)
     finish("passed")
-    scope = "added or changed" if (base_ref or base_paths) else "checked"
-    _echo(f"gate: passed ({checked} dependencies, {added} {scope}, no violation)")
+    uncovered = len(_outcome.dependency_labels(insufficient, _outcome.ECOSYSTEM_NOT_COVERED))
+    if uncovered:
+        # A4: never count a package as checked when no check exists for it.
+        considered = added if (base_ref or base_paths) else checked
+        lead = (
+            f"{checked} dependencies, {added} added or changed"
+            if (base_ref or base_paths)
+            else f"{checked} dependencies"
+        )
+        _echo(
+            f"gate: passed ({lead}; {considered - uncovered} checked, {uncovered} not "
+            "covered by the policy's checks)"
+        )
+    else:
+        scope = "added or changed" if (base_ref or base_paths) else "checked"
+        _echo(f"gate: passed ({checked} dependencies, {added} {scope}, no violation)")
+    _echo(_outcome.summary_line(result(), insufficient), err=True)
 
 
 @cli.command(name="trust")

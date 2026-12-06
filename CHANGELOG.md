@@ -2,6 +2,20 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
+## Unreleased
+
+### Added
+
+- **The gate names a third outcome: insufficient evidence (Phase 16 item A4).** `openpulse gate` used to answer "no violation" or "violation", although sometimes it could establish neither. It now ends with `policy outcome: PASS`, `VIOLATION` or `INSUFFICIENT_EVIDENCE`, with what could not be established counted by reason (`check_not_run`, `budget_spent`, `ecosystem_not_covered`, `file_unreadable`; unpinned entries are listed but do not change it). The gate receipt records the same as `outcome` and `insufficient`, by reason and dependency label only (`receipt_version` 1.1; `--verify-receipt` reads 1.0 and 1.1). Design: `docs/INSUFFICIENT_EVIDENCE.md`. `check --policy`, `attest --policy`, the Action, SARIF and the MCP tools follow.
+
+### Fixed
+
+- **The gate no longer counts a package as checked when no check exists for it.** Trust and digest checks exist for PyPI and npm only, but `openpulse gate composer.lock Cargo.lock` with a policy reported `gate: passed (5 dependencies, 5 checked, no violation)`. It now says `0 checked, 5 not covered by the policy's checks`, and the outcome is `INSUFFICIENT_EVIDENCE`. The exit code stays 0, so PHP, .NET and Rust gates do not start failing.
+
+### Upgrade notes
+
+- **No exit code changes.** Every existing gate line is unchanged except the pass line in the case above, and one `policy outcome:` line is added on stderr. A script that parses a receipt's exact key set or `receipt_version` `1.0` sees two new keys and `1.1`.
+
 ## 0.22.0 "Kept Associations" — 2026-11-29
 
 A correctness release. An association is no longer removed on the strength of an identity mapping nobody verified: a heuristic, REVIEW_REQUIRED or UNVERIFIED mapping now leaves the result undetermined (RELATED) instead of clearing it, as TR-2026-01 §5.3 specifies. This changes verdicts; see Upgrade notes. Agent and MCP answers now name the cause behind every verdict. The research-readiness package (`research/`) lands on `main` with a CI job that regenerates every result and fails on any difference. No contract version change.
