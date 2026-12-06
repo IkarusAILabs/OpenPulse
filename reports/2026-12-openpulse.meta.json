@@ -1,0 +1,34 @@
+{
+  "report_id": "openpulse-2026-12",
+  "reporting_period": "2026-12",
+  "generated_at": "2026-12-06T20:51:31+00:00",
+  "openpulse_version": "0.22.0",
+  "freshness_policy": {
+    "name": "freshness/v1",
+    "recency_days": 90,
+    "research_window_days": 365
+  },
+  "coverage": {
+    "projects_monitored": 107,
+    "sweep_included": true,
+    "source_errors": {}
+  },
+  "counts": {
+    "narrated_findings": 903,
+    "historical_findings": 863,
+    "by_status": {
+      "ACTIVE": 17,
+      "EXPIRED": 863,
+      "UPCOMING": 22,
+      "NEW": 1
+    },
+    "by_category": {
+      "Distribution": 2,
+      "Security": 796,
+      "Lifecycle": 101,
+      "Repository": 3,
+      "License": 1
+    }
+  },
+  "report_date": "2026-12-06"
+}
