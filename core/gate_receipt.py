@@ -4,7 +4,8 @@ installs the same bytes (track T, T-E2; v0.17.0 item G1).
 The gate judges files as they are when it runs. A receipt records that
 judgement in a fixed shape: the SHA-256 of every input file, the policy and
 the private-name list, the base it compared with, the OpenPulse version, the
-decision with its exit code, and every violation and unchecked check. A
+decision with its exit code, every violation and unchecked check, and
+(receipt 1.1) the policy outcome with what could not be established. A
 verification step before `pip install` or `npm ci` (item G2) re-hashes the
 files and refuses any that differ.
 
@@ -25,12 +26,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-RECEIPT_VERSION = "1.0"
+from core.policy_outcome import OUTCOMES, REASONS
+
+RECEIPT_VERSION = "1.1"
 DECISIONS = ("passed", "failed", "error")
 _EXIT = {"passed": 0, "failed": 1, "error": 2}
 _LABEL = re.compile(r"[A-Za-z0-9@/._:=+~!<>-]{1,300}")
 _CONDITION = re.compile(r"(unchecked )?[a-z_]{1,64}")
 _STATUS = re.compile(r"[A-Z_]{1,32}")
+_CONDITIONS = re.compile(r"[a-z_]{1,64}(, [a-z_]{1,64}){0,31}")
 
 
 def sha256_file(path: str | os.PathLike[str]) -> str:
@@ -67,6 +71,23 @@ def _violation(v: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _insufficient(i: dict[str, Any]) -> dict[str, Any]:
+    """An insufficient-evidence item with fixed-shape fields only."""
+
+    def valid(pattern: re.Pattern[str], value: Any) -> str | None:
+        text = str(value) if value is not None else ""
+        return text if pattern.fullmatch(text) else None
+
+    reason = str(i.get("reason") or "")
+    return {
+        "reason": reason if reason in REASONS else None,
+        "condition": valid(_CONDITIONS, i.get("condition")),
+        "check": valid(_CONDITION, i.get("check")),
+        "dependency": valid(_LABEL, i.get("dependency")),
+        "counted": bool(i.get("counted")),
+    }
+
+
 def build(
     *,
     files: list[dict[str, Any]],
@@ -80,9 +101,15 @@ def build(
     added: int | None,
     violations: list[dict[str, Any]],
     now: datetime | None = None,
+    outcome: str | None = None,
+    insufficient: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """A receipt document. ``files`` are ``{path, sha256, status}`` entries,
-    status ``gated``, ``unreadable`` or ``missing`` (sha256 None)."""
+    status ``gated``, ``unreadable`` or ``missing`` (sha256 None).
+
+    ``outcome`` and ``insufficient`` (receipt 1.1, A4) record the policy
+    outcome and what could not be established, by reason and dependency
+    label only: no upstream statement enters a receipt."""
     if decision not in DECISIONS:
         raise ValueError(f"unknown decision {decision!r}")
     if base_ref is not None:
@@ -91,7 +118,10 @@ def build(
         base = {"files": [_file(p) for p in base_files]}
     else:
         base = None
+    if outcome is not None and outcome not in OUTCOMES:
+        raise ValueError(f"unknown outcome {outcome!r}")
     recorded = [_violation(v) for v in violations]
+    not_established = [_insufficient(i) for i in insufficient or []]
     unchecked = sum(1 for v in recorded if (v["condition"] or "").startswith("unchecked "))
     when = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     return {
@@ -109,8 +139,11 @@ def build(
             "added_or_changed": added,
             "violations": len(recorded) - unchecked,
             "unchecked": unchecked,
+            "not_established": sum(1 for i in not_established if i["counted"]),
         },
         "violations": recorded,
+        "outcome": outcome,
+        "insufficient": not_established,
     }
 
 
