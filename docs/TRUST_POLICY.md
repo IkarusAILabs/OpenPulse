@@ -68,7 +68,7 @@ Each condition is one trust check reaching one status. The labels come from the 
 
 ### The policy outcome (v0.23.0, Phase 16 A4)
 
-`openpulse gate` ends with one line naming the outcome (`check --policy` and `attest --policy` follow in the next step):
+`openpulse gate`, `check --policy` and `attest --policy` end with one line naming the outcome:
 
 | Outcome | Meaning |
 |---|---|
@@ -86,7 +86,9 @@ Each condition is one trust check reaching one status. The labels come from the 
 | `file_unreadable` | A named file could not be read | Yes |
 | `entry_unpinned` | An entry is not exactly pinned | No (listed only) |
 
-**No exit code changes.** `check_not_run` and `budget_spent` fail the gate as before (unless `unchecked: pass`), `file_unreadable` exits 2 as before, and `ecosystem_not_covered` is reported without failing, so PHP, .NET and Rust gates do not start failing. Every existing output line stays as it was, except one: the pass line no longer counts such a package as checked, for example `gate: passed (5 dependencies; 0 checked, 5 not covered by the policy's checks)`. The design and what comes next are in [`docs/INSUFFICIENT_EVIDENCE.md`](INSUFFICIENT_EVIDENCE.md).
+**No exit code changes by default.** `check_not_run` and `budget_spent` fail the gate as before (unless `unchecked: pass`) and never fail `check` or `attest`; `file_unreadable` exits 2 as before; and `ecosystem_not_covered` is reported without failing, so PHP, .NET and Rust gates do not start failing.
+
+**`--exit-insufficient N`** (on `gate`, `check` and `attest`, off by default) exits `N` when the outcome is `INSUFFICIENT_EVIDENCE`, so CI can tell "could not establish" from a violation without reading the output. 3 is suggested; 0 and 2 are refused. It applies whatever the reason, including `ecosystem_not_covered` and an `unchecked: pass` policy. Everything that exits 1 still exits 1 first: a violation, a breached `--fail-on`, failed coverage. A file the gate cannot read still exits 2. The gate's receipt then records `decision: failed` with `exit_code` N. Every existing output line stays as it was, except one: the pass line no longer counts such a package as checked, for example `gate: passed (5 dependencies; 0 checked, 5 not covered by the policy's checks)`. The design and what comes next are in [`docs/INSUFFICIENT_EVIDENCE.md`](INSUFFICIENT_EVIDENCE.md).
 
 ## Before install: `openpulse gate`
 

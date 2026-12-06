@@ -610,6 +610,50 @@ def _policy_option(func):
     )(func)
 
 
+def _exit_code_insufficient(ctx, param, value):
+    if value == 2:
+        raise click.BadParameter("2 is the usage-error exit code; use another, such as 3")
+    return value
+
+
+def _exit_insufficient_option(func):
+    """--exit-insufficient: a distinct exit code for INSUFFICIENT_EVIDENCE (A4)."""
+    return click.option(
+        "--exit-insufficient",
+        "exit_insufficient",
+        type=click.IntRange(1, 125),
+        default=None,
+        callback=_exit_code_insufficient,
+        metavar="N",
+        help="Exit N (3 is suggested) when the policy outcome is INSUFFICIENT_EVIDENCE: no "
+        "violation, but something the policy asks about could not be established. Off by "
+        "default; a violation still exits 1 (docs/TRUST_POLICY.md)",
+    )(func)
+
+
+def _report_policy(loaded, violations, insufficient, exit_insufficient=None):
+    """Violations, then the policy outcome line (A4).
+
+    Returns ``(fail_now, deferred)``: ``fail_now`` when a violation must exit 1
+    (unchanged), and ``deferred``, the ``--exit-insufficient`` code to use only
+    after every other gate of the command (``--fail-on``, coverage) passed.
+    Without a policy nothing is printed about an outcome.
+    """
+    failed = _report_violations(violations)
+    if loaded is None:
+        return failed, None
+    from core import policy_outcome as _outcome
+
+    real = [v for v in violations if not str(v.get("condition", "")).startswith("unchecked ")]
+    result = _outcome.outcome(real, insufficient)
+    _echo(_outcome.summary_line(result, insufficient), err=True)
+    if failed:
+        return True, None
+    if exit_insufficient and result == _outcome.INSUFFICIENT:
+        return False, exit_insufficient
+    return False, None
+
+
 def _load_policy(path):
     """An explicit policy must exist; the default one is used only when present."""
     from core import trust_policy as _policy
@@ -1047,6 +1091,7 @@ def _verify_receipts(receipt_paths, paths, required=()):
     "generated after the gate cannot be installed unverified. Repeatable",
 )
 @_policy_option
+@_exit_insufficient_option
 def gate_command(
     paths,
     base_ref,
@@ -1056,6 +1101,7 @@ def gate_command(
     receipt_out,
     verify_receipts,
     required,
+    exit_insufficient=None,
 ):
     """Pre-install trust gate (track T, T-E2): the trust policy on dependency files.
 
@@ -1085,6 +1131,8 @@ def gate_command(
     if required and not verify_receipts:
         raise click.UsageError("--require-receipt-for is part of --verify-receipt")
     if verify_receipts:
+        if exit_insufficient is not None:
+            raise click.UsageError("--exit-insufficient is for gating, not --verify-receipt")
         if base_ref or base_paths or receipt_out or policy_path or private_names:
             raise click.UsageError(
                 "--verify-receipt checks files against a receipt; it takes no "
@@ -1126,7 +1174,7 @@ def gate_command(
         real = [v for v in violations if not str(v.get("condition", "")).startswith("unchecked ")]
         return _outcome.outcome(real, insufficient)
 
-    def finish(decision: str) -> None:
+    def finish(decision: str, exit_code: int | None = None) -> None:
         if not receipt_out:
             return
         if policy_path is not None:
@@ -1154,6 +1202,7 @@ def gate_command(
             violations=violations,
             outcome=result() if loaded is not None else None,
             insufficient=insufficient,
+            exit_code=exit_code,
         )
         try:
             gate_receipt.write(receipt, receipt_out)
@@ -1254,7 +1303,10 @@ def gate_command(
                 fail_unchecked=True,
                 insufficient=insufficient,
             )
-    if _report_violations(violations):
+    real = [v for v in violations if not str(v.get("condition", "")).startswith("unchecked ")]
+    if real or (violations and not exit_insufficient):
+        # A violation, or (unchanged) an unchecked check failing the gate.
+        _report_violations(violations)
         _echo(_outcome.summary_line(result(), insufficient), err=True)
         finish("failed")
         raise SystemExit(1)
@@ -1267,6 +1319,17 @@ def gate_command(
         _echo(_outcome.summary_line(result(), insufficient), err=True)
         finish("error")
         raise SystemExit(2)
+    if exit_insufficient and result() == _outcome.INSUFFICIENT:
+        # Opt-in (A4): a distinct exit code; the unchecked lines still print.
+        _report_violations(violations)
+        _echo(
+            "gate: failed: the policy could not be established for every dependency "
+            f"(--exit-insufficient {exit_insufficient})",
+            err=True,
+        )
+        _echo(_outcome.summary_line(result(), insufficient), err=True)
+        finish("failed", exit_insufficient)
+        raise SystemExit(exit_insufficient)
     finish("passed")
     uncovered = len(_outcome.dependency_labels(insufficient, _outcome.ECOSYSTEM_NOT_COVERED))
     if uncovered:
@@ -2949,6 +3012,7 @@ def _load_check_inputs(
     "(or set OPENPULSE_WEBHOOK_SECRET); receivers verify X-OpenPulse-Signature",
 )
 @_policy_option
+@_exit_insufficient_option
 @_history_key_option
 @_registry_changes_option
 @_observe_repositories_option
@@ -2989,6 +3053,7 @@ def check(
     observe_repositories=False,
     observation_store=".openpulse/observations",
     new_only=False,
+    exit_insufficient=None,
 ):
     """Dependency Early Warning: evaluate a watchlist against events."""
     from core.risk.check import check_dependency
@@ -3037,7 +3102,9 @@ def check(
         for index, dep in enumerate(deps)
     ]
     loaded_events = [*loaded_events, *(e for events in own_events.values() for e in events)]
-    violations = _policy_violations(deps, _load_policy(policy_path), lockfile)
+    loaded_policy = _load_policy(policy_path)
+    insufficient: list[dict[str, Any]] = []
+    violations = _policy_violations(deps, loaded_policy, lockfile, insufficient=insufficient)
     # Durable detection ledger: an empty --ledger value disables it
     # (per-run behavior, exactly like today); anything else is the root.
     # Acquisition is best-effort BY DESIGN: the ledger is an
@@ -3129,13 +3196,18 @@ def check(
         from core.risk.check import fail_on_threshold
 
         threshold = fail_on or ("action" if strict else "")
-        if _report_violations(violations):
+        fail_now, deferred = _report_policy(
+            loaded_policy, violations, insufficient, exit_insufficient
+        )
+        if fail_now:
             raise SystemExit(1)
         if threshold and fail_on_threshold(results, threshold):
             raise SystemExit(1)
         if coverage_blocked:
             _echo(f"repository inspection coverage {run_coverage}: gate failed")
             raise SystemExit(1)
+        if deferred:
+            raise SystemExit(deferred)
         return
     registry_titles = {e.id: e.title for events in own_events.values() for e in events}
     # --new-only (W4): only dependencies with a detection first recorded this
@@ -3187,7 +3259,8 @@ def check(
 
     # Same gate as the digest branch: --fail-on must not depend on
     # the presentation (it was silently ignored here before).
-    if _report_violations(violations):
+    fail_now, deferred = _report_policy(loaded_policy, violations, insufficient, exit_insufficient)
+    if fail_now:
         raise SystemExit(1)
     if fail_on and fail_on_threshold(results, fail_on):
         raise SystemExit(1)
@@ -3196,6 +3269,8 @@ def check(
     if coverage_blocked:
         _echo(f"repository inspection coverage {run_coverage}: gate failed")
         raise SystemExit(1)
+    if deferred:
+        raise SystemExit(deferred)
 
 
 @cli.command()
@@ -3662,6 +3737,7 @@ def _warnings_gate(built, fail_on, inspections) -> None:
     help="The base copy of --lockfile, as --base-manifest",
 )
 @_policy_option
+@_exit_insufficient_option
 @_registry_changes_option
 @_observe_repositories_option
 @_history_key_option
@@ -3712,6 +3788,7 @@ def attest(
     history_previous_keys_file=None,
     ledger_root="",
     new_findings_path="",
+    exit_insufficient=None,
 ):
     """Emit one evidence-contract document per dependency × event pair.
 
@@ -3881,6 +3958,7 @@ def attest(
     base_keys = _base_keys([base_manifest, base_lockfile])
     names = _private_name_list(private_names) if loaded_policy or trust else None
     trust_blocks = _attest_trust(deps, names, base_keys) if trust else {}
+    insufficient: list[dict[str, Any]] = []
     violations = _policy_violations(
         deps,
         loaded_policy,
@@ -3889,6 +3967,7 @@ def attest(
         base_keys,
         base_lockfile,
         private_names=names,
+        insufficient=insufficient,
     )
     # One contract per dependency x event: the attested pair is the
     # unit of consumption, not the combined verdict over all events.
@@ -4014,7 +4093,8 @@ def attest(
     else:
         for line in lines:
             click.echo(line)
-    if _report_violations(violations):
+    fail_now, deferred = _report_policy(loaded_policy, violations, insufficient, exit_insufficient)
+    if fail_now:
         raise SystemExit(1)
     if fail_on:
         from core.risk.check import fail_on_threshold
@@ -4038,6 +4118,8 @@ def attest(
         if coverage_override and coverage_override["status"] == "FAILED":
             _echo("repository inspection coverage FAILED: gate failed", err=True)
             raise SystemExit(1)
+    if deferred:
+        raise SystemExit(deferred)
 
 
 @cli.command()
