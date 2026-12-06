@@ -208,3 +208,101 @@ def test_without_a_policy_nothing_is_said_about_an_outcome(tmp_path, monkeypatch
     result = _gate(str(COMPOSER))
     assert result.exit_code == 0
     assert "policy outcome" not in result.output
+
+
+# --- check, attest and --exit-insufficient (step 3) ----------------------------------------
+
+EVENT = str(ROOT / "data/fixtures/django-eol/event.json")
+MANIFEST = str(ROOT / "data/fixtures/manifests/requirements.txt")
+MAL = {"vulns": [{"id": "MAL-2026-0001"}]}
+
+
+def _check(*extra):
+    args = ["check", "--manifest", MANIFEST, "--event", EVENT, "--replay", "--ledger", ""]
+    return CliRunner().invoke(cli, [*args, *extra])
+
+
+def _attest(tmp_path, *extra):
+    args = ["attest", "--manifest", MANIFEST, "--event", EVENT, "--replay"]
+    return CliRunner().invoke(cli, [*args, "--output", str(tmp_path / "c.jsonl"), *extra])
+
+
+def test_check_says_insufficient_without_changing_its_exit_code(policy):
+    # conftest: OSV does not answer, so the prohibited check did not run.
+    result = _check("--policy", policy)
+    assert result.exit_code == 0, result.output
+    assert "prohibited check(s) did not run" in result.output  # the existing line, unchanged
+    assert "policy outcome: INSUFFICIENT_EVIDENCE" in result.output
+    assert "check_not_run" in result.output
+
+
+def test_check_exits_with_the_opt_in_code_when_insufficient(policy):
+    assert _check("--policy", policy, "--exit-insufficient", "3").exit_code == 3
+
+
+def test_attest_reports_and_opts_in_like_check(policy, tmp_path):
+    plain = _attest(tmp_path, "--policy", policy)
+    assert plain.exit_code == 0, plain.output
+    assert "policy outcome: INSUFFICIENT_EVIDENCE" in plain.output
+    assert _attest(tmp_path, "--policy", policy, "--exit-insufficient", "3").exit_code == 3
+
+
+def test_a_violation_still_exits_1_with_the_opt_in(policy, tmp_path, monkeypatch):
+    monkeypatch.setattr("core.malicious.default_query", lambda _body: (200, MAL))
+    assert _check("--policy", policy, "--exit-insufficient", "3").exit_code == 1
+    result = _attest(tmp_path, "--policy", policy, "--exit-insufficient", "3")
+    assert result.exit_code == 1
+    assert "policy outcome: VIOLATION" in result.output
+
+
+def test_a_breached_fail_on_outranks_insufficient_evidence(policy):
+    # django==4.2 is affected by the end-of-life event: --fail-on still exits 1.
+    result = _check("--policy", policy, "--fail-on", "affected", "--exit-insufficient", "3")
+    assert result.exit_code == 1, result.output
+
+
+def test_without_a_policy_the_opt_in_changes_nothing(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = _check("--exit-insufficient", "3")
+    assert result.exit_code == 0, result.output
+    assert "policy outcome" not in result.output
+
+
+def test_the_gate_keeps_exit_1_for_an_unchecked_check_unless_opted_in(policy, tmp_path):
+    (tmp_path / "requirements.txt").write_text("flask==3.0.3\n", encoding="utf-8")
+    default = _gate("requirements.txt", "--policy", policy)
+    assert default.exit_code == 1
+    assert "policy: PROHIBITED unchecked confirmed_malicious" in default.output
+    opted = _gate(
+        "requirements.txt", "--policy", policy, "--exit-insufficient", "3", "--receipt", "r.json"
+    )
+    assert opted.exit_code == 3
+    assert "policy: PROHIBITED unchecked confirmed_malicious" in opted.output  # still listed
+    receipt = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
+    assert (receipt["decision"], receipt["exit_code"], receipt["outcome"]) == (
+        "failed",
+        3,
+        "INSUFFICIENT_EVIDENCE",
+    )
+
+
+def test_the_gate_opt_in_counts_an_uncovered_ecosystem(policy):
+    assert _gate(str(COMPOSER), "--policy", policy).exit_code == 0
+    assert _gate(str(COMPOSER), "--policy", policy, "--exit-insufficient", "3").exit_code == 3
+
+
+def test_the_gate_keeps_1_for_a_violation_and_2_for_an_unreadable_file(
+    policy, tmp_path, monkeypatch
+):
+    (tmp_path / "package-lock.json").write_text("{not json", encoding="utf-8")
+    assert _gate("package-lock.json", "--policy", policy, "--exit-insufficient", "3").exit_code == 2
+    monkeypatch.setattr("core.malicious.default_query", lambda _body: (200, MAL))
+    (tmp_path / "requirements.txt").write_text("flask==3.0.3\n", encoding="utf-8")
+    assert _gate("requirements.txt", "--policy", policy, "--exit-insufficient", "3").exit_code == 1
+
+
+@pytest.mark.parametrize("code", ["0", "2", "126"])
+def test_an_exit_code_that_would_be_ambiguous_is_refused(policy, code):
+    result = _gate(str(COMPOSER), "--policy", policy, "--exit-insufficient", code)
+    assert result.exit_code == 2
+    assert "--exit-insufficient" in result.output

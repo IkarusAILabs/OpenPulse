@@ -103,13 +103,15 @@ def build(
     now: datetime | None = None,
     outcome: str | None = None,
     insufficient: list[dict[str, Any]] | None = None,
+    exit_code: int | None = None,
 ) -> dict[str, Any]:
     """A receipt document. ``files`` are ``{path, sha256, status}`` entries,
     status ``gated``, ``unreadable`` or ``missing`` (sha256 None).
 
     ``outcome`` and ``insufficient`` (receipt 1.1, A4) record the policy
     outcome and what could not be established, by reason and dependency
-    label only: no upstream statement enters a receipt."""
+    label only: no upstream statement enters a receipt. ``exit_code``
+    overrides the decision's usual code (``gate --exit-insufficient``)."""
     if decision not in DECISIONS:
         raise ValueError(f"unknown decision {decision!r}")
     if base_ref is not None:
@@ -129,7 +131,7 @@ def build(
         "tool": {"name": "openpulse", "version": version},
         "created_at": when.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "decision": decision,
-        "exit_code": _EXIT[decision],
+        "exit_code": _EXIT[decision] if exit_code is None else int(exit_code),
         "files": files,
         "policy": _file(policy),
         "private_names": _file(private_names),

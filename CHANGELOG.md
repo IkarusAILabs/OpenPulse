@@ -6,7 +6,8 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ### Added
 
-- **The gate names a third outcome: insufficient evidence (Phase 16 item A4).** `openpulse gate` used to answer "no violation" or "violation", although sometimes it could establish neither. It now ends with `policy outcome: PASS`, `VIOLATION` or `INSUFFICIENT_EVIDENCE`, with what could not be established counted by reason (`check_not_run`, `budget_spent`, `ecosystem_not_covered`, `file_unreadable`; unpinned entries are listed but do not change it). The gate receipt records the same as `outcome` and `insufficient`, by reason and dependency label only (`receipt_version` 1.1; `--verify-receipt` reads 1.0 and 1.1). Design: `docs/INSUFFICIENT_EVIDENCE.md`. `check --policy`, `attest --policy`, the Action, SARIF and the MCP tools follow.
+- **The gate names a third outcome: insufficient evidence (Phase 16 item A4).** `openpulse gate` used to answer "no violation" or "violation", although sometimes it could establish neither. It now ends with `policy outcome: PASS`, `VIOLATION` or `INSUFFICIENT_EVIDENCE`, with what could not be established counted by reason (`check_not_run`, `budget_spent`, `ecosystem_not_covered`, `file_unreadable`; unpinned entries are listed but do not change it). The gate receipt records the same as `outcome` and `insufficient`, by reason and dependency label only (`receipt_version` 1.1; `--verify-receipt` reads 1.0 and 1.1). Design: `docs/INSUFFICIENT_EVIDENCE.md`. `check --policy` and `attest --policy` print the same line; the Action, SARIF and the MCP tools follow.
+- **`--exit-insufficient N` (opt-in).** On `gate`, `check` and `attest`: exit `N` (3 is suggested; 0 and 2 are refused) when the policy outcome is `INSUFFICIENT_EVIDENCE`, so CI can branch on "could not establish" without parsing text. A violation, a breached `--fail-on` and failed coverage still exit 1 first, and an unreadable file still exits 2.
 
 ### Fixed
 
@@ -14,7 +15,7 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ### Upgrade notes
 
-- **No exit code changes.** Every existing gate line is unchanged except the pass line in the case above, and one `policy outcome:` line is added on stderr. A script that parses a receipt's exact key set or `receipt_version` `1.0` sees two new keys and `1.1`.
+- **No exit code changes.** Every existing gate line is unchanged except the pass line in the case above, and one `policy outcome:` line is added on stderr, also by `check --policy` and `attest --policy`. A script that parses a receipt's exact key set or `receipt_version` `1.0` sees two new keys and `1.1`.
 
 ## 0.22.0 "Kept Associations" — 2026-11-29
 
