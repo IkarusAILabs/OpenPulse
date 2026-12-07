@@ -85,7 +85,7 @@ The outcome is computed by one function (proposed `core/policy_outcome.py`) from
 | SARIF | One `note` result per insufficient item under `openpulse/policy/insufficient-evidence`; never `error` | Additive |
 | Job summary | A line with the outcome and the reasons | Additive |
 | Evidence contract | **No change in the first step.** `trust_assurance` already records `NOT_PERFORMED` per check. Putting the run-level outcome in the contract would be contract 2.5.0 and needs its own decision | – |
-| MCP (`check_dependency_file`) | The answer gains `policy_outcome` next to the existing fields, for the A3 interface | Additive |
+| MCP (`check_dependency_file`) | The answer gains `policy_outcome` next to the existing fields, for the A3 interface. **Deferred to A3 (2026-12-07):** the MCP tools apply no trust policy today, so the field needs a decision on how a policy reaches them first | Additive |
 
 ## What does not change
 
