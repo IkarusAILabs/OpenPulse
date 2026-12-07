@@ -4,7 +4,7 @@ Ikarus AI Labs investigates how organisations can make AI-mediated software chan
 
 > What evidence should exist before an AI-mediated software change is allowed to proceed?
 
-Its conceptual model has four planes: Agent Authority Evidence (SafeAI), Software Ecosystem / Dependency Evidence (OpenPulse), Assurance Policy / Decision, Human Accountability. This document states OpenPulse's place in that model. Status labels follow the roadmap rules: observed, implemented, validated, hypothesised, planned.
+Its conceptual model has four planes: Agent Authority Evidence (SafeAI), Software Ecosystem / Dependency Evidence (OpenPulse), Assurance Policy / Decision, Human Accountability. This document states OpenPulse's place in that model. Status labels follow the roadmap rules: observed, implemented, validated, hypothesised, planned. Implementation status re-checked against v0.24.0 on 2026-12-07.
 
 ## Thesis
 
@@ -24,19 +24,19 @@ SafeAI ([repo](https://github.com/IkarusAILabs/SafeAI)) is the Agent Authority E
 
 - SafeAI exports (their plane): agent identity, agent authority, changed authority, dependency references, policy context, evidence.
 - OpenPulse exports (this plane): dependency identity, dependency context, upstream event, applicability, confidence, evidence, temporal information, recommendation.
-- A future policy layer combines the two; no coupled runtime exists or is planned before the interchange contract does.
+- A future policy layer combines the two; no coupled runtime exists or is planned. The first file-based interchange exists (implemented, experimental 0.1): OpenPulse reads SafeAI's agent-dependency routes document and writes a dependency-change-evidence document (v0.24.0, `docs/AGENT_ATTRIBUTION_INTERFACE.md`); SafeAI's exporter is on its `main`, unreleased (its D-3). It has not yet been run end to end on a real repository, and no combined decision is made (still hypothesised).
 
 ## Research questions (OpenPulse scope)
 
 1. Can meaningful non-lifecycle upstream changes be discovered repeatedly with evidence that survives independent validation? (M2; observed: acceptance met 2026-10-07 — ownership moves fired live four times: capa, etcd, traefik, fbsdk; plus the bitnami/spark empty-mainline distribution removal.)
-2. Can applicability be determined precisely — affected vs not affected vs unknown — with measured precision/recall and bounded false-impact and false-clear rates? (M4/M5; implemented: verdict engine; planned: benchmark measurement.)
+2. Can applicability be determined precisely — affected vs not affected vs unknown — with measured precision/recall and bounded false-impact and false-clear rates? (M4/M5; implemented: verdict engine; observed: R-C0, an exploratory retrospective study with developer-made labels, done; the registered held-out measurement (R-C) was set aside on 2026-11-29 with the TR-2026-01 journal version and waits for an independent team.)
 3. Can first trustworthy detection be persisted so warning windows survive across runs, and can lead time be measured without estimation? (Implemented: detection ledger, `effective_date − first_trustworthy_detection`; planned: verified case studies.)
-4. Can OpenPulse evidence be consumed by a separate assurance system without understanding OpenPulse internals? (Planned: evidence contract, attestation schema.)
-5. How should dependency intelligence change when AI agents select, introduce, upgrade and remove dependencies? (Research direction; the trusted decision path stays deterministic.)
+4. Can OpenPulse evidence be consumed by a separate assurance system without understanding OpenPulse internals? (Implemented: evidence contract 1.0–2.4 with attestation, and a standalone consumer with no OpenPulse code, tested on documents from every released contract version (v0.19.0); the agent attribution interface (v0.24.0). Not yet validated by an independent consumer.)
+5. How should dependency intelligence change when AI agents select, introduce, upgrade and remove dependencies? (Research direction, now the track T study in `docs/ROADMAP.md`, the research priority since 2026-11-29; the trusted decision path stays deterministic.)
 
 ## Evidence model (implemented)
 
-Collectors (GitHub, OSV, NVD, CVE, KEV, endoflife.date, registries; all degrade gracefully) feed pure-function analysts; the evidence gate vetoes weak claims; findings carry sources, content hashes, parser versions, confidence, scope, and temporal roles (announced / first detected / last verified / effective / reported). Registry observations are hash-chained and corruption-detecting (unkeyed; keyed integrity planned for v0.9.0); dependency verdicts separate match strength from evidence strength; identity trust states (VERIFIED / REVIEW_REQUIRED / UNVERIFIED) cap conclusions from untrusted mappings. Reports render a PUBLIC/INTERNAL/DEBUG boundary enforced by tests.
+Collectors (GitHub, OSV, NVD, CVE, KEV, endoflife.date, registries; all degrade gracefully) feed pure-function analysts; the evidence gate vetoes weak claims; findings carry sources, content hashes, parser versions, confidence, scope, and temporal roles (announced / first detected / last verified / effective / reported). Registry observations are hash-chained and corruption-detecting (keyed history with rotation, adoption and rollback detection since v0.9.0); dependency verdicts separate match strength from evidence strength; identity trust states (VERIFIED / REVIEW_REQUIRED / UNVERIFIED) cap conclusions from untrusted mappings. Reports render a PUBLIC/INTERNAL/DEBUG boundary enforced by tests.
 
 ## Benchmark strategy (M4, validation in progress)
 
