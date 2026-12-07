@@ -9,3 +9,5 @@ evaluation/representations/**/*.json -text
 # The AI-panel labelling run is hash-locked (research/labelling/AI_PANEL_PROTOCOL.md): keep its bytes.
 research/labelling/ai-panel-2026-11/** -text
 research/labelling/AI_PANEL_PROTOCOL.md -text
+# The agent interface end-to-end run is recorded byte for byte (data/fixtures/agent-interface-e2e/README.md).
+data/fixtures/agent-interface-e2e/*.json -text

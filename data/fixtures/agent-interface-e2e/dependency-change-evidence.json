@@ -1,0 +1,177 @@
+{
+  "document": "openpulse.dependency-change-evidence",
+  "version": "0.1",
+  "repository": "actions/checkout",
+  "pull_request": 2462,
+  "base_commit": "1932d4faf3a790136214aa5df096e29e07caadc6",
+  "head_commit": "97a59c7dec1cab76bffb1a7c562f3f77c046838b",
+  "routes_document_digest": "sha256:bf73e34e4f5a070f8a242132f5d41c157780b6c61540ae6f883c353e17c0dfdd",
+  "files": [
+    {
+      "path": "package-lock.json",
+      "head_sha256": "7b139a8b49d32af44ba8e9cd5aee01381985541a1f09602d60d7a9a9aaaf8d43",
+      "agreement": "match",
+      "inspection_coverage": "NOT_APPLICABLE"
+    },
+    {
+      "path": "package.json",
+      "head_sha256": "28023f33c34e631869ea8d9995448d7dde2f1cedd636e4672c977a72aedef9b9",
+      "agreement": "only_safeai",
+      "inspection_coverage": "NOT_APPLICABLE"
+    }
+  ],
+  "dependencies": [
+    {
+      "label": "npm:@vercel/ncc==0.44.0",
+      "change": "changed",
+      "file": "package-lock.json",
+      "trust_summary": null,
+      "relationships": [
+        "UNKNOWN",
+        "UNKNOWN",
+        "RELATED",
+        "RELATED"
+      ],
+      "contract_hashes": [
+        "sha256:b37cdea8074deddc68948def8890148f874b667a50e86d7f61eb381e9a0922d9",
+        "sha256:31431dfed95b91ab9ce2a607c452ce2f1badeb5466271aaf2d86557f8b3e72f4",
+        "sha256:53228b2d2942f8e866dcf852cec8aed481f2e802e013f15566062275d8964a70",
+        "sha256:920ec3c0fdbcb82cc8671183ca5d791ad9767cb9a47f7ba97f4880a29f963a9e"
+      ]
+    },
+    {
+      "label": "npm:handlebars==4.7.9",
+      "change": "added",
+      "file": "package-lock.json",
+      "trust_summary": null,
+      "relationships": [
+        "UNKNOWN",
+        "UNKNOWN",
+        "RELATED",
+        "RELATED"
+      ],
+      "contract_hashes": [
+        "sha256:43f20d516d226ff1b7ab6e35e72202e53dd2ddfc58567c220e75cededc6a4501",
+        "sha256:b6290c3fcf9c44598b147de8cd68334b1ee1539a66b1d737f9e038f5e6c57706",
+        "sha256:5f37846d8d6bc9a3a9ada8af1d9eccc23bed1c4e1e411606d106fe0a89e5099c",
+        "sha256:76e6badac95de3ffa0c6e4aacb8337112a062481888ea217a11a49f15281dadb"
+      ]
+    },
+    {
+      "label": "npm:neo-async==2.6.2",
+      "change": "added",
+      "file": "package-lock.json",
+      "trust_summary": null,
+      "relationships": [
+        "UNKNOWN",
+        "UNKNOWN",
+        "RELATED",
+        "RELATED"
+      ],
+      "contract_hashes": [
+        "sha256:0c9190d18a3def58323cfec0e165c52742f2fdd720b71cb211f2d790ce0b4c75",
+        "sha256:ea858c71df4c3260e4e3836a6bbe62b9323814dd9020fb2873a7f1ca17690d6e",
+        "sha256:126f6ad04264a31f00fbf638eaf5f8ee9d3422badb5f38a46cd00daa9ee5b90f",
+        "sha256:1b42a62dd54adcb5bbed9bf82567350fb7770e3bd753278e4caec3628ddf69ba"
+      ]
+    },
+    {
+      "label": "npm:prettier==3.8.4",
+      "change": "changed",
+      "file": "package-lock.json",
+      "trust_summary": null,
+      "relationships": [
+        "UNKNOWN",
+        "UNKNOWN",
+        "RELATED",
+        "RELATED"
+      ],
+      "contract_hashes": [
+        "sha256:8df1ecd9e83fd4306e623aea5ba5474ebf125d81a9f820b5fc9f263be10500e7",
+        "sha256:6d1ed77996175f6f912e3d52e822014a5741ad5b9f3e9ad2e8cf79ee05769b97",
+        "sha256:1515a442b64a40abfb96f6474534bcf7f7c7403fbd1ad2d2dcc72b31aa81b886",
+        "sha256:f64b31fdf22f92825f95c03decb5b3bbd031f79df9547ba5039b812e5fa7f627"
+      ]
+    },
+    {
+      "label": "npm:ts-jest==29.4.11",
+      "change": "changed",
+      "file": "package-lock.json",
+      "trust_summary": null,
+      "relationships": [
+        "UNKNOWN",
+        "UNKNOWN",
+        "RELATED",
+        "RELATED"
+      ],
+      "contract_hashes": [
+        "sha256:ebcd054216bd2b2fd28e3becc121ff58a110cba7a5fa99025e9e8c832bcaa1b8",
+        "sha256:f21d55c3183af8e0b55ccf82899a01d8e0716039c0a5481a892d092f14055362",
+        "sha256:0c30831a927f6c666ec11392e07b2ce64a55154dc7399738a13ec3c0d2e2c334",
+        "sha256:89d373d1d1293ca39275cf5330b28f3542d3c595459419d3fb3861ed965c5b73"
+      ]
+    },
+    {
+      "label": "npm:type-fest==4.41.0",
+      "change": "changed",
+      "file": "package-lock.json",
+      "trust_summary": null,
+      "relationships": [
+        "UNKNOWN",
+        "UNKNOWN",
+        "RELATED",
+        "RELATED"
+      ],
+      "contract_hashes": [
+        "sha256:f5d9f43528f99a5fd25c3107697b810ee7f49011b1496658cbdaadf168e1aed7",
+        "sha256:be94e879c2ccf671c3702800ae5c12764bd52b2837da0d45f4c78a0b7b6051b4",
+        "sha256:9b5f47f8a4be68954e0568a9452434a42f2b4536a4b91cca2a31627b5479002d",
+        "sha256:d25fe269f6905dc7e550ac4b5f2dfed49cf0785e74576cd399b9296f697e9b29"
+      ]
+    },
+    {
+      "label": "npm:uglify-js==3.19.3",
+      "change": "added",
+      "file": "package-lock.json",
+      "trust_summary": null,
+      "relationships": [
+        "UNKNOWN",
+        "UNKNOWN",
+        "RELATED",
+        "RELATED"
+      ],
+      "contract_hashes": [
+        "sha256:be60e269a1d7444d2eb628ba80b778de84cf37d26c4b345eb46e52e086430aad",
+        "sha256:98001a861d621a6d1db7c584a151fbe1befad3480a492d6f5e4cefefd1271afc",
+        "sha256:417d0a3c32dd19ef4eef3f00101b003fefb2832aec8c6ed76b76b1226eb2661d",
+        "sha256:93cf5a295974eb49003ac12ae22b08da8863a0057c426daa0d0c58e9f57cc6f9"
+      ]
+    },
+    {
+      "label": "npm:wordwrap==1.0.0",
+      "change": "added",
+      "file": "package-lock.json",
+      "trust_summary": null,
+      "relationships": [
+        "UNKNOWN",
+        "UNKNOWN",
+        "RELATED",
+        "RELATED"
+      ],
+      "contract_hashes": [
+        "sha256:ab0e26d1ebafc5fb996ab152104f50c550647d74d269892f57df9c058ece86ea",
+        "sha256:4872a9a6342183dabe1c653bba065ec53504fb8f5e14d4d87ba21c0ebc1f5951",
+        "sha256:4b1a3a09072fb2bd72753566fefdf5ccbc89c61a67c29798fd8ef4b4548dbd9c",
+        "sha256:ab4412b260a0031c9b1c46ada3a6f374cd61ad96043742d09ac4136c407b6fc7"
+      ]
+    }
+  ],
+  "policy": null,
+  "attribution": {
+    "agents_with_routes": [
+      "agent-ea4ac20be42c"
+    ],
+    "basis": "safeai.agent-dependency-routes 0.1, observed routes: an agent covers a file through manifest:<that path>, or an install route of the package manager that writes it"
+  },
+  "unknowns": []
+}

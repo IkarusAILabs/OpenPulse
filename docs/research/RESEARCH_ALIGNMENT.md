@@ -24,7 +24,7 @@ SafeAI ([repo](https://github.com/IkarusAILabs/SafeAI)) is the Agent Authority E
 
 - SafeAI exports (their plane): agent identity, agent authority, changed authority, dependency references, policy context, evidence.
 - OpenPulse exports (this plane): dependency identity, dependency context, upstream event, applicability, confidence, evidence, temporal information, recommendation.
-- A future policy layer combines the two; no coupled runtime exists or is planned. The first file-based interchange exists (implemented, experimental 0.1): OpenPulse reads SafeAI's agent-dependency routes document and writes a dependency-change-evidence document (v0.24.0, `docs/AGENT_ATTRIBUTION_INTERFACE.md`); SafeAI's exporter is on its `main`, unreleased (its D-3). It has not yet been run end to end on a real repository, and no combined decision is made (still hypothesised).
+- A future policy layer combines the two; no coupled runtime exists or is planned. The first file-based interchange exists (implemented, experimental 0.1): OpenPulse reads SafeAI's agent-dependency routes document and writes a dependency-change-evidence document (v0.24.0, `docs/AGENT_ATTRIBUTION_INTERFACE.md`); SafeAI's exporter is on its `main`, unreleased (its D-3). Its first end-to-end run, SafeAI's real exporter output into OpenPulse on a real dependency change, was done on 2026-12-07 (observed; `data/fixtures/agent-interface-e2e/`). It has not yet run in real CI, and no combined decision is made (still hypothesised).
 
 ## Research questions (OpenPulse scope)
 

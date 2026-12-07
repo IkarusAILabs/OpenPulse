@@ -1,6 +1,6 @@
 # Agent-to-dependency attribution interface (design note)
 
-**Status: approved 2026-12-07 (Phase 16 item A3, decision 22), with the open questions below answered as proposed; released in v0.24.0 "Attributed Changes", experimental 0.1, not yet validated end to end with SafeAI's exporter (see *Implementation*). Step 1, the schemas, is in `schemas/agent-interface/v0.1/` with examples; step 2, the strict reader for document 1, and step 3, the builder for document 2, are `core/agent_interface.py`; step 4 wires them into `attest` (`--change-evidence`, `--agent-routes`, `--repository`, `--pull-request`, `--base-commit`, `--head-commit`) and the Action (`change-evidence`, `agent-routes`, output `change-evidence-file`).**
+**Status: approved 2026-12-07 (Phase 16 item A3, decision 22), with the open questions below answered as proposed; released in v0.24.0 "Attributed Changes", experimental 0.1; first run end to end with SafeAI's real exporter on 2026-12-07 (see *Implementation*). Step 1, the schemas, is in `schemas/agent-interface/v0.1/` with examples; step 2, the strict reader for document 1, and step 3, the builder for document 2, are `core/agent_interface.py`; step 4 wires them into `attest` (`--change-evidence`, `--agent-routes`, `--repository`, `--pull-request`, `--base-commit`, `--head-commit`) and the Action (`change-evidence`, `agent-routes`, output `change-evidence-file`).**
 
 Decisions made while building step 3:
 
@@ -114,8 +114,10 @@ Both commands exist: OpenPulse's options since v0.24.0 (step 4, see *Implementat
 
 ```bash
 safeai scan . --manifest safeai-manifest.json            # SafeAI, in the pull request's checkout
-safeai manifest agent-routes safeai-manifest.json \n  --base "$BASE_SHA" -o routes.json
+safeai manifest agent-routes safeai-manifest.json \
+  --base "$BASE_SHA" -o routes.json
 openpulse attest --lockfile package-lock.json --base-lockfile base/package-lock.json \
+  --event event.json \
   --agent-routes routes.json --change-evidence evidence.json --output contracts.jsonl
 ```
 
@@ -137,7 +139,15 @@ openpulse attest --lockfile package-lock.json --base-lockfile base/package-lock.
 3. **Writer.** OpenPulse's writer for document 2, with the agreement check.
 4. **Wiring.** The `attest` options and the Action input and output, with CLI tests over hand-written routes documents (`tests/test_agent_interface_cli.py`).
 
-**Not yet validated end to end.** Each side is tested on its own fixtures, and the schema conformance tests check each other's examples. No run has yet fed the output of SafeAI's real exporter into `attest --agent-routes` on a real repository and pull request. That run, with the routes and change-evidence documents kept as a recorded fixture, is the remaining validation for the interface, and should come before it leaves experimental 0.1.
+**First end-to-end run, 2026-12-07.** SafeAI's real exporter (SafeAI `main`, unreleased) was run on a real dependency change, `actions/checkout` pull request 2462, a Dependabot npm bump. The agent configuration was added for the run, because neither repository has one. Its output went into `attest --agent-routes`. The strict reader accepted it, the lockfile came out as `match` with the agent attributed, and a lockfile changed after the export was refused as `hash_mismatch`. The documents are kept in `data/fixtures/agent-interface-e2e/` (README there) and checked by `tests/test_agent_interface_recorded.py`.
+
+The run found three things:
+
+- `package.json` was reported as `only_safeai` for npm, although OpenPulse does not read it. It is now `not_compared` and named in `unknowns` (#395; above).
+- `attest` needs an `--event`, which the example here first left out.
+- Agent identifiers are SafeAI's opaque manifest IDs.
+
+Still open before the interface leaves experimental 0.1: a run inside a real CI workflow (both Actions, on a real pull request), and a SafeAI release that contains the exporter.
 
 Size: M in total, in three or four PRs. SafeAI's side (document 1) is D-3 there.
 
