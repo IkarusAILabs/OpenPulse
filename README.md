@@ -49,7 +49,7 @@ What makes the evidence usable:
 **For AI coding agents.** `openpulse mcp` is an [MCP](https://modelcontextprotocol.io) server, so Claude Code, Cursor, Copilot and other clients can ask before they change a dependency:
 
 ```bash
-pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.23.0"
+pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.24.0"
 claude mcp add openpulse -- openpulse mcp      # Claude Code
 ```
 
@@ -91,7 +91,7 @@ permissions:
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with: {persist-credentials: false}
-  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.23.0
+  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.0
     with:
       manifest: requirements.txt
       fail-on: action        # fail only on ACTION/CRITICAL upstream findings
@@ -203,6 +203,13 @@ The full list, including what an attacker with write access to local history can
 - **Quality:** more than 2,100 offline tests (count reported by CI), `ruff` clean, CI on Linux and Windows with CodeQL, pip-audit, a lock-drift check, a deterministic SBOM and a secret tripwire. Every install is hash-checked against complete locks.
 
 ## What's new
+
+**v0.24.0 "Attributed Changes":** what an agent's pull request changed in your dependencies, as evidence SafeAI can read (experimental).
+
+- **One document per pull request:** `attest --change-evidence` lists each added or changed dependency with its verdicts, trust summary, contract hashes and the policy outcome.
+- **Attribution with SafeAI:** given SafeAI's routes document, it names the agents whose dependency routes cover a changed file. That document never changes what is checked, and a stale or foreign one is refused.
+- **In the Action:** `change-evidence: on`, `agent-routes`, and the output `change-evidence-file`.
+- **Versioned schemas:** `schemas/agent-interface/v0.1/`, the same in SafeAI.
 
 **v0.23.0 "Not Established":** a policy run says when it could not tell.
 
