@@ -1,6 +1,6 @@
 # Agent-to-dependency attribution interface (design note)
 
-**Status: approved 2026-12-07 (Phase 16 item A3, decision 22), with the open questions below answered as proposed. Step 1, the schemas, is in `schemas/agent-interface/v0.1/` with examples; step 2, the strict reader for document 1, and step 3, the builder for document 2, are `core/agent_interface.py`; step 4 wires them into `attest` (`--change-evidence`, `--agent-routes`, `--repository`, `--pull-request`, `--base-commit`, `--head-commit`) and the Action (`change-evidence`, `agent-routes`, output `change-evidence-file`).**
+**Status: approved 2026-12-07 (Phase 16 item A3, decision 22), with the open questions below answered as proposed; released in v0.24.0 "Attributed Changes", experimental 0.1, not yet validated end to end with SafeAI's exporter (see *Implementation*). Step 1, the schemas, is in `schemas/agent-interface/v0.1/` with examples; step 2, the strict reader for document 1, and step 3, the builder for document 2, are `core/agent_interface.py`; step 4 wires them into `attest` (`--change-evidence`, `--agent-routes`, `--repository`, `--pull-request`, `--base-commit`, `--head-commit`) and the Action (`change-evidence`, `agent-routes`, output `change-evidence-file`).**
 
 Decisions made while building step 3:
 
@@ -107,12 +107,13 @@ Produced by OpenPulse for the same pull request. Draft shape:
 - `policy` is the v0.23.0 outcome (A4) for the run. This is where the "MCP field" that A4 deferred lands: the agent interface gets the policy outcome through this document, not through a new MCP tool.
 - `attribution` names the agents whose routes cover a changed file. It is SafeAI's statement, carried; OpenPulse does not verify which agent made a change.
 
-## How it would run (after decision 22)
+## How it runs
 
-The SafeAI command name is illustrative. The OpenPulse options exist since step 4 (see *Implementation*).
+Both commands exist: OpenPulse's options since v0.24.0 (step 4, see *Implementation*), SafeAI's exporter on SafeAI's `main`, not yet in a SafeAI release (its D-3; SafeAI `docs/exports/agent-dependency-routes.md`).
 
 ```bash
-safeai scan --pr-routes routes.json                     # SafeAI, from its own configuration
+safeai scan . --manifest safeai-manifest.json            # SafeAI, in the pull request's checkout
+safeai manifest agent-routes safeai-manifest.json \n  --base "$BASE_SHA" -o routes.json
 openpulse attest --lockfile package-lock.json --base-lockfile base/package-lock.json \
   --agent-routes routes.json --change-evidence evidence.json --output contracts.jsonl
 ```
@@ -133,7 +134,9 @@ openpulse attest --lockfile package-lock.json --base-lockfile base/package-lock.
 1. **Schemas.** `schemas/agent-interface/v0.1/` holds both schemas, with copies in SafeAI. A conformance test in each repository validates the other's examples, so neither can drift alone.
 2. **Reader.** OpenPulse's reader for document 1 is strict: it checks hashes and refuses unknown versions.
 3. **Writer.** OpenPulse's writer for document 2, with the agreement check.
-4. **Wiring.** The `attest` options and the Action input and output, with an end-to-end test over recorded SafeAI output.
+4. **Wiring.** The `attest` options and the Action input and output, with CLI tests over hand-written routes documents (`tests/test_agent_interface_cli.py`).
+
+**Not yet validated end to end.** Each side is tested on its own fixtures, and the schema conformance tests check each other's examples. No run has yet fed the output of SafeAI's real exporter into `attest --agent-routes` on a real repository and pull request. That run, with the routes and change-evidence documents kept as a recorded fixture, is the remaining validation for the interface, and should come before it leaves experimental 0.1.
 
 Size: M in total, in three or four PRs. SafeAI's side (document 1) is D-3 there.
 
