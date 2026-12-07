@@ -2883,6 +2883,7 @@ def _load_check_inputs(
             "cargo": "Cargo.lock",
             "composer": "composer.lock",
             "nuget": "packages.lock.json",
+            "uv": "uv.lock",
         }.get(lock_format, lock_format)
         if lock_deps:
             _echo(
