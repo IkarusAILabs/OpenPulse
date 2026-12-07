@@ -16,7 +16,7 @@
     {
       "path": "package.json",
       "head_sha256": "28023f33c34e631869ea8d9995448d7dde2f1cedd636e4672c977a72aedef9b9",
-      "agreement": "only_safeai",
+      "agreement": "not_compared",
       "inspection_coverage": "NOT_APPLICABLE"
     }
   ],
@@ -173,5 +173,10 @@
     ],
     "basis": "safeai.agent-dependency-routes 0.1, observed routes: an agent covers a file through manifest:<that path>, or an install route of the package manager that writes it"
   },
-  "unknowns": []
+  "unknowns": [
+    {
+      "field": "files",
+      "reason": "1 file(s) SafeAI listed as changed were not inputs to this run, so OpenPulse did not compare them: package.json"
+    }
+  ]
 }

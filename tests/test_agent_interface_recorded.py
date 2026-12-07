@@ -46,9 +46,11 @@ def test_the_strict_reader_accepts_safeais_real_output():
 def test_the_recorded_evidence_matches_on_the_lockfile():
     doc = _load(EVIDENCE)
     agreement = {f["path"]: f["agreement"] for f in doc["files"]}
-    assert agreement == {"package-lock.json": "match", "package.json": "only_safeai"}
+    # package.json is not an input to attest for npm: OpenPulse did not compare it (#395).
+    assert agreement == {"package-lock.json": "match", "package.json": "not_compared"}
     assert doc["attribution"]["agents_with_routes"] == ["agent-ea4ac20be42c"]
-    assert doc["unknowns"] == []
+    assert [u["field"] for u in doc["unknowns"]] == ["files"]
+    assert doc["unknowns"][0]["reason"].endswith(": package.json")
     assert len(doc["dependencies"]) == 8
 
 
