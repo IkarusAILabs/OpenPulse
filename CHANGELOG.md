@@ -2,6 +2,12 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
+## Unreleased
+
+### Fixed
+
+- **Change evidence: a file SafeAI listed that was not an input to the run is `not_compared`, not `only_safeai` (Phase 16 item A3).** `only_safeai` said OpenPulse found no change in a file it never read. In the first end-to-end run with SafeAI's `safeai manifest agent-routes`, every npm pull request that touched `package.json` would have shown it, since SafeAI lists `package.json` and `attest` reads only the lockfile. Such files are now `not_compared` and named in one `unknowns` entry; `only_safeai` keeps its meaning for an input compared with its base and found unchanged. Schemas unchanged (the value was already in the enum).
+
 ## 0.24.0 "Attributed Changes" — 2026-12-07
 
 Phase 16 (2027 alignment), item A3: the agent-to-dependency attribution interface with SafeAI, experimental (interface 0.1). For a pull request, `attest --change-evidence` (and the Action's `change-evidence`) writes one document listing each dependency the pull request adds or changes, with its verdicts, trust summary, evidence-contract hashes and the trust policy outcome. Given SafeAI's `agent-dependency-routes` document for the same pull request, it also names the agents whose dependency routes cover a changed file. SafeAI's document only labels the evidence: it never changes what is checked, and a stale or foreign one is refused. Two versioned JSON Schemas (`schemas/agent-interface/v0.1/`) define both documents. No verdict, exit code or evidence-contract change. Also: the comparators CI job no longer fails on Maven Central rate limits.
