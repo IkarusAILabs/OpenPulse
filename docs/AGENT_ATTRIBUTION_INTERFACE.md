@@ -123,7 +123,7 @@ openpulse attest --lockfile package-lock.json --base-lockfile base/package-lock.
 
 - **`--agent-routes`:** optional. Without it, the second document is still written, with `attribution: null`. OpenPulse works alone, as today.
 - **`--change-evidence`:** writes document 2. Contracts, SARIF and exit codes are unchanged.
-- **In the Action:** an `agent-routes` input and a `change-evidence-file` output, both additive.
+- **In the Action:** an `agent-routes` input and a `change-evidence-file` output, both additive. Both tools must see the pull request's head commit (`actions/checkout` with `ref: ${{ github.event.pull_request.head.sha }}`), not the merge commit `actions/checkout` uses by default. Otherwise SafeAI's document names another head commit and is refused. Found while wiring SafeAI's Action (its `agent-routes` input, D-3 step 3).
 
 ## What this does not do
 
