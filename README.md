@@ -49,7 +49,7 @@ What makes the evidence usable:
 **For AI coding agents.** `openpulse mcp` is an [MCP](https://modelcontextprotocol.io) server, so Claude Code, Cursor, Copilot and other clients can ask before they change a dependency:
 
 ```bash
-pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.22.0"
+pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.23.0"
 claude mcp add openpulse -- openpulse mcp      # Claude Code
 ```
 
@@ -91,7 +91,7 @@ permissions:
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with: {persist-credentials: false}
-  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.22.0
+  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.23.0
     with:
       manifest: requirements.txt
       fail-on: action        # fail only on ACTION/CRITICAL upstream findings
@@ -203,6 +203,13 @@ The full list, including what an attacker with write access to local history can
 - **Quality:** more than 2,100 offline tests (count reported by CI), `ruff` clean, CI on Linux and Windows with CodeQL, pip-audit, a lock-drift check, a deterministic SBOM and a secret tripwire. Every install is hash-checked against complete locks.
 
 ## What's new
+
+**v0.23.0 "Not Established":** a policy run says when it could not tell.
+
+- **A third outcome:** `gate`, `check --policy` and `attest --policy` end with `policy outcome: PASS`, `VIOLATION` or `INSUFFICIENT_EVIDENCE`, and name each thing not established by reason (a source that did not answer, a spent budget, an ecosystem the checks do not cover, an unreadable file).
+- **No overstated pass:** the gate no longer counts a Composer, NuGet or Cargo package as checked when no trust or digest check exists for it.
+- **Opt-in exit code:** `--exit-insufficient 3` lets CI tell "could not establish" from a violation. Without it, no exit code changes.
+- **Everywhere it is reported:** SARIF notes, the job summary, gate receipt 1.1 and the Action's `policy-outcome` output.
 
 **v0.22.0 "Kept Associations":** an association is kept until a verified mapping says otherwise.
 
