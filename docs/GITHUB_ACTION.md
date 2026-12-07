@@ -176,6 +176,27 @@ What to expect:
 - Package names and titles come from upstream. In the issue they are shown as code, so an `@name` or `#123` inside them neither notifies nor links. Only http(s) evidence URLs are kept. At most 50 findings are listed per delivery; the rest are counted.
 - GitHub Enterprise Server is not supported for the issue: the token is sent to `api.github.com` only.
 
+## Agent attribution: what a pull request's dependency changes are (v0.24.0, experimental)
+
+For pull requests made by coding agents, the action can write one document that lists each dependency the pull request adds or changes, with its verdicts, trust summary, evidence-contract hashes and the trust policy outcome. When SafeAI's `agent-dependency-routes` document for the same pull request is given, the evidence also names the agents whose dependency routes cover a changed file. Design and fields: [`docs/AGENT_ATTRIBUTION_INTERFACE.md`](AGENT_ATTRIBUTION_INTERFACE.md).
+
+```yaml
+      - uses: IkarusAILabs/OpenPulse@<full-commit-sha>
+        id: openpulse
+        with:
+          lockfile: package-lock.json
+          trust: pull-request          # compares with the base branch's copy
+          change-evidence: 'on'
+          agent-routes: safeai-routes.json   # optional: SafeAI's document for this PR
+      - run: cat "${{ steps.openpulse.outputs.change-evidence-file }}"
+```
+
+- **Experimental (interface 0.1).** The fields may change until both projects have shipped them once.
+- **What is listed:** with `trust: pull-request` the base branch's manifest and lockfile are compared, and only added or changed dependencies are listed. Without it every dependency is listed as added, and the document says so.
+- **SafeAI's document only labels.** It never changes what is checked or listed. A file whose bytes differ from the checkout, or a document for another repository, pull request or head commit, is recorded as refused, with no attribution. A malformed document fails the step.
+- **The pull request context** (repository, number, base and head commit) comes from the workflow event, never from the pull request's files.
+- **No exit code changes**, and the contracts and SARIF are unchanged.
+
 ## Watching the repositories of your dependencies (v0.21.0)
 
 `observe-repositories: on` records, for each npm and PyPI dependency, the GitHub repository its registry metadata names as its source, in the kept history (`history: on`):

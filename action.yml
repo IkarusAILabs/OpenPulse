@@ -96,6 +96,25 @@ inputs:
     description: Base commit for trust pull-request and gate (default the pull request's base)
     required: false
     default: ${{ github.event.pull_request.base.sha }}
+  change-evidence:
+    description: >-
+      Write the dependency-change-evidence document (agent attribution
+      interface 0.1): each dependency the pull request adds or changes, with
+      its verdicts, trust summary and evidence-contract hashes, and the
+      policy outcome. off (default) or on. With trust pull-request it
+      compares with the base branch; otherwise every dependency is listed as
+      added, and the document says so. Output change-evidence-file.
+    required: false
+    default: 'off'
+  agent-routes:
+    description: >-
+      Path to SafeAI's agent-dependency-routes document for this pull
+      request (implies change-evidence on). It labels the evidence with the
+      agents whose routes cover a changed file and never changes what is
+      checked. A malformed one fails the step; a stale or foreign one is
+      recorded as refused.
+    required: false
+    default: ''
   sarif-file:
     description: Where to write the SARIF 2.1.0 log
     required: false
@@ -189,6 +208,11 @@ outputs:
       an ecosystem the checks do not cover). Empty without a policy.
       threshold-breached is unchanged
     value: ${{ steps.run.outputs.policy-outcome || steps.gate.outputs.policy-outcome }}
+  change-evidence-file:
+    description: >-
+      With change-evidence on or agent-routes: the dependency-change-evidence
+      JSON (docs/AGENT_ATTRIBUTION_INTERFACE.md)
+    value: ${{ steps.run.outputs.change-evidence-file }}
   history-status:
     description: >-
       With `history: on`: OK (a history was restored and passed the audit) or
@@ -342,6 +366,10 @@ runs:
         IN_SARIF: ${{ inputs.sarif-file }}
         IN_CONTRACTS: ${{ inputs.contracts-file }}
         IN_TRUST: ${{ inputs.trust }}
+        IN_CHANGE_EVIDENCE: ${{ inputs.change-evidence }}
+        IN_AGENT_ROUTES: ${{ inputs.agent-routes }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         IN_REGISTRY_CHANGES: ${{ inputs.registry-changes }}
         IN_OBSERVE: ${{ inputs.observe-repositories }}
         IN_NOTIFY_ISSUE: ${{ inputs.notify-issue }}
@@ -492,6 +520,25 @@ runs:
           ledger=(--ledger .openpulse/detections --new-findings "$new_file")
         fi
 
+        # Agent attribution interface (Phase 16 A3): the evidence document,
+        # labelled with SafeAI's routes when given. The PR context comes from
+        # the event, never from the pull request's files.
+        evidence=()
+        evidence_file=""
+        case "$IN_CHANGE_EVIDENCE" in
+          off|''|on) ;;
+          *) echo "::error title=OpenPulse::unknown change-evidence '$IN_CHANGE_EVIDENCE' (off, on)"; exit 2 ;;
+        esac
+        if [ "$IN_CHANGE_EVIDENCE" = on ] || [ -n "$IN_AGENT_ROUTES" ]; then
+          evidence_file="$RUNNER_TEMP/openpulse-change-evidence.json"
+          rm -f "$evidence_file"
+          evidence=(--change-evidence "$evidence_file" --repository "$GITHUB_REPOSITORY")
+          [ -n "$PR_NUMBER" ] && evidence+=(--pull-request "$PR_NUMBER")
+          [ -n "$IN_BASE_SHA" ] && evidence+=(--base-commit "$IN_BASE_SHA")
+          [ -n "$PR_HEAD_SHA" ] && evidence+=(--head-commit "$PR_HEAD_SHA")
+          [ -n "$IN_AGENT_ROUTES" ] && evidence+=(--agent-routes "$IN_AGENT_ROUTES")
+        fi
+
         gate=()
         case "$IN_FAIL_ON" in
           none|'') ;;
@@ -505,7 +552,7 @@ runs:
         set +e
         # ${a[@]+...}: empty arrays under `set -u` on bash 3.2 (macOS).
         "$OPENPULSE_BIN/openpulse" attest "${args[@]}" "${events[@]}" ${gate[@]+"${gate[@]}"} \
-          ${trust[@]+"${trust[@]}"} ${policy[@]+"${policy[@]}"} ${changes[@]+"${changes[@]}"}           ${observe[@]+"${observe[@]}"} ${ledger[@]+"${ledger[@]}"} \
+          ${trust[@]+"${trust[@]}"} ${policy[@]+"${policy[@]}"} ${changes[@]+"${changes[@]}"}           ${observe[@]+"${observe[@]}"} ${ledger[@]+"${ledger[@]}"} ${evidence[@]+"${evidence[@]}"} \
           --output "$IN_CONTRACTS" --sarif "$IN_SARIF" --summary "$summary"
         rc=$?
         set -e
@@ -533,6 +580,9 @@ runs:
           echo "threshold-breached=$breached"
           echo "policy-outcome=$outcome"
         } >> "$GITHUB_OUTPUT"
+        if [ -n "$evidence_file" ] && [ -f "$evidence_file" ]; then
+          echo "change-evidence-file=$evidence_file" >> "$GITHUB_OUTPUT"
+        fi
         if [ -n "$new_file" ] && [ -f "$new_file" ]; then
           new_count="$("$OPENPULSE_BIN/python" -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["new_facts"])' "$new_file")"
           {

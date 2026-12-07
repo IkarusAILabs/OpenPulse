@@ -1,6 +1,6 @@
 # Agent-to-dependency attribution interface (design note)
 
-**Status: approved 2026-12-07 (Phase 16 item A3, decision 22), with the open questions below answered as proposed. Step 1, the schemas, is in `schemas/agent-interface/v0.1/` with examples; step 2, the strict reader for document 1, and step 3, the builder for document 2, are `core/agent_interface.py`.**
+**Status: approved 2026-12-07 (Phase 16 item A3, decision 22), with the open questions below answered as proposed. Step 1, the schemas, is in `schemas/agent-interface/v0.1/` with examples; step 2, the strict reader for document 1, and step 3, the builder for document 2, are `core/agent_interface.py`; step 4 wires them into `attest` (`--change-evidence`, `--agent-routes`, `--repository`, `--pull-request`, `--base-commit`, `--head-commit`) and the Action (`change-evidence`, `agent-routes`, output `change-evidence-file`).**
 
 Decisions made while building step 3:
 
@@ -109,7 +109,7 @@ Produced by OpenPulse for the same pull request. Draft shape:
 
 ## How it would run (after decision 22)
 
-The command and option names are illustrative; neither exists yet.
+The SafeAI command name is illustrative. The OpenPulse options exist since step 4 (see *Implementation*).
 
 ```bash
 safeai scan --pr-routes routes.json                     # SafeAI, from its own configuration

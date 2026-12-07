@@ -835,6 +835,85 @@ def _digest_set(locked):
     return {name: sorted(values) for name, values in (locked or {}).items()}
 
 
+def _agent_routes(change_evidence_path, agent_routes_path, context):
+    """SafeAI's routes document (A3), read strictly, or None. Usage errors first."""
+    from core import agent_interface
+
+    if not change_evidence_path:
+        if agent_routes_path or any(context):
+            raise click.UsageError(
+                "--agent-routes, --repository, --pull-request, --base-commit and "
+                "--head-commit are for --change-evidence"
+            )
+        return None
+    repository, number, base, head = context
+    if repository and not agent_interface._REPOSITORY.fullmatch(repository):
+        raise click.UsageError("--repository must be OWNER/NAME")
+    for name, value in (("--base-commit", base), ("--head-commit", head)):
+        if value and not agent_interface._COMMIT.fullmatch(value):
+            raise click.UsageError(f"{name} must be a full lower-case commit SHA")
+    if not agent_routes_path:
+        return None
+    try:
+        return agent_interface.load_routes(agent_routes_path)
+    except agent_interface.RoutesError as e:
+        raise click.ClickException(f"{agent_routes_path}: {e}") from e
+
+
+def _write_change_evidence(
+    path, *, deps, uris, contracts_by_dep, base_keys, bases, coverage, policy, routes, context
+):
+    """Write the dependency-change-evidence document (A3, step 4)."""
+    import json as _json
+    from pathlib import Path as _Path
+
+    from core import agent_interface
+
+    for uri in dict.fromkeys(uris):
+        if not agent_interface._PATH.fullmatch(uri or ""):
+            raise click.ClickException(
+                f"--change-evidence needs repository-relative paths, and {uri!r} is not one: "
+                "run from the repository root"
+            )
+    hashes = {}
+    for source, base in bases.items():
+        if source and base:
+            hashes[_sarif_uri(source)] = agent_interface._file_sha256(_Path(base))
+    files = []
+    for uri in dict.fromkeys(uris):
+        local = _Path(uri)
+        head = agent_interface._file_sha256(local) if local.is_file() else None
+        changed = None if uri not in hashes else hashes[uri] != head
+        files.append(
+            {"path": uri, "head_sha256": head, "changed": changed, "inspection_coverage": coverage}
+        )
+    mismatches = {}
+    if routes is not None:
+        mismatches = agent_interface.checkout_mismatches(routes[0], ".")
+        for rel, why in mismatches.items():
+            _echo(f"agent routes: refused, {rel}: {why}", err=True)
+    doc = agent_interface.build_change_evidence(
+        dependencies=[
+            {"dep": dep, "file": uri, "contracts": contracts_by_dep.get(index, [])}
+            for index, (dep, uri) in enumerate(zip(deps, uris, strict=True))
+        ],
+        files=files,
+        base_keys=base_keys,
+        policy=policy,
+        routes=routes,
+        mismatches=mismatches,
+        context=context,
+    )
+    _Path(path).write_text(_json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    attributed = (doc["attribution"] or {}).get("agents_with_routes")
+    _echo(
+        f"wrote {path} ({len(doc['dependencies'])} added or changed dependency(s)"
+        + (f", {len(attributed)} agent(s) with routes" if attributed is not None else "")
+        + ")",
+        err=True,
+    )
+
+
 def _base_keys(base_files):
     """Dependency keys of the base copies of the run's files, or None without any."""
     from core import agent_tools
@@ -3759,6 +3838,34 @@ def _warnings_gate(built, fail_on, inspections) -> None:
     type=click.Path(dir_okay=False),
     help="With --ledger: write the detections first recorded in this run to PATH as JSON",
 )
+@click.option(
+    "--change-evidence",
+    "change_evidence_path",
+    default="",
+    type=click.Path(dir_okay=False),
+    help="Write the dependency-change-evidence document (agent attribution interface 0.1, "
+    "docs/AGENT_ATTRIBUTION_INTERFACE.md) to PATH: each added or changed dependency with its "
+    "verdicts, trust summary and contract hashes. Run from the repository root",
+)
+@click.option(
+    "--agent-routes",
+    "agent_routes_path",
+    default="",
+    type=click.Path(dir_okay=False),
+    help="With --change-evidence: SafeAI's agent-dependency-routes document for this pull "
+    "request. It labels the evidence with the agents whose routes cover a changed file; it "
+    "never changes what is checked. A malformed one is an error; a stale or foreign one is "
+    "recorded as refused",
+)
+@click.option(
+    "--repository", "pr_repository", default="", help="With --change-evidence: OWNER/NAME"
+)
+@click.option(
+    "--pull-request", "pr_number", type=click.IntRange(min=1), default=None,
+    help="With --change-evidence: the pull request number",
+)  # fmt: skip
+@click.option("--base-commit", "pr_base", default="", help="With --change-evidence: base SHA")
+@click.option("--head-commit", "pr_head", default="", help="With --change-evidence: head SHA")
 def attest(
     watchlist,
     sbom,
@@ -3792,6 +3899,12 @@ def attest(
     ledger_root="",
     new_findings_path="",
     exit_insufficient=None,
+    change_evidence_path="",
+    agent_routes_path="",
+    pr_repository="",
+    pr_number=None,
+    pr_base="",
+    pr_head="",
 ):
     """Emit one evidence-contract document per dependency × event pair.
 
@@ -3957,6 +4070,9 @@ def attest(
             _echo(f"   - {reason}", err=True)
         coverage_override = {"status": run_status, "reasons": run_reasons}
     evaluation = _evaluation(replay, max_evidence_age_days, as_of)
+    routes = _agent_routes(
+        change_evidence_path, agent_routes_path, (pr_repository, pr_number, pr_base, pr_head)
+    )
     loaded_policy = _load_policy(policy_path)
     base_keys = _base_keys([base_manifest, base_lockfile])
     names = _private_name_list(private_names) if loaded_policy or trust else None
@@ -3986,6 +4102,7 @@ def attest(
                 deps, observation_store, history_key_file, history_previous_keys_file
             ),
         )
+    contracts_by_dep: dict[int, list[dict[str, Any]]] = {}
     for index, (dep, uri) in enumerate(zip(deps, uris, strict=True)):
         for event in [*loaded_events, *own_events.get(index, [])]:
             verdict = check_dependency(
@@ -4014,6 +4131,7 @@ def attest(
             lines.append(_json.dumps(doc, sort_keys=True))
             rendered.append((doc, uri))
             labels[index] = str(doc["affected_dependency"]["label"])
+            contracts_by_dep.setdefault(index, []).append(doc)
     # Violations, located like the contracts they concern (SARIF, DefectDojo).
     located = [
         dict(v, uri=uris[v["index"]], label=labels[v["index"]])
@@ -4114,6 +4232,28 @@ def attest(
     else:
         for line in lines:
             click.echo(line)
+    if change_evidence_path:
+        _write_change_evidence(
+            change_evidence_path,
+            deps=deps,
+            uris=uris,
+            contracts_by_dep=contracts_by_dep,
+            base_keys=base_keys,
+            bases={lockfile: base_lockfile, manifest: base_manifest},
+            coverage=(coverage_override or {}).get("status") or "NOT_APPLICABLE",
+            policy=(
+                {"outcome": policy_result["outcome"], "insufficient": insufficient}
+                if policy_result
+                else None
+            ),
+            routes=routes,
+            context={
+                "repository": pr_repository or None,
+                "pull_request": pr_number,
+                "base_commit": pr_base or None,
+                "head_commit": pr_head or None,
+            },
+        )
     fail_now, deferred = _report_policy(loaded_policy, violations, insufficient, exit_insufficient)
     if fail_now:
         raise SystemExit(1)
