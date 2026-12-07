@@ -1,6 +1,12 @@
 # Agent-to-dependency attribution interface (design note)
 
-**Status: approved 2026-12-07 (Phase 16 item A3, decision 22), with the open questions below answered as proposed. Step 1, the schemas, is in `schemas/agent-interface/v0.1/` with examples; step 2, the strict reader for document 1, is `core/agent_interface.py`.** Nothing here changes a verdict, a contract version or an exit code.
+**Status: approved 2026-12-07 (Phase 16 item A3, decision 22), with the open questions below answered as proposed. Step 1, the schemas, is in `schemas/agent-interface/v0.1/` with examples; step 2, the strict reader for document 1, and step 3, the builder for document 2, are `core/agent_interface.py`.**
+
+Decisions made while building step 3:
+
+- **A routes document for another repository, pull request or head commit** than the run's is refused like a stale one: no attribution, and the reason in `unknowns`.
+- **Coverage of a file by a route:** `manifest:<path>` covers exactly that path; `<manager>:install` covers the files that manager writes (npm, pnpm, yarn, pip, uv, poetry, cargo, go, by file name). A manager not on that list covers nothing, and publish routes change no file.
+- **A file OpenPulse could not compare with a base** has `agreement: not_compared`, and its agents still count for attribution, since the file may have changed. Nothing here changes a verdict, a contract version or an exit code.
 
 ## The question
 
