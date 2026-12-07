@@ -6,7 +6,7 @@ Decisions made while building step 3:
 
 - **A routes document for another repository, pull request or head commit** than the run's is refused like a stale one: no attribution, and the reason in `unknowns`.
 - **Coverage of a file by a route:** `manifest:<path>` covers exactly that path; `<manager>:install` covers the files that manager writes (npm, pnpm, yarn, pip, uv, poetry, cargo, go, by file name). A manager not on that list covers nothing, and publish routes change no file.
-- **A file OpenPulse could not compare with a base** has `agreement: not_compared`, and its agents still count for attribution, since the file may have changed. Nothing here changes a verdict, a contract version or an exit code.
+- **A file OpenPulse could not compare with a base** has `agreement: not_compared`, and its agents still count for attribution, since the file may have changed. A file SafeAI listed that was not an input to the run is `not_compared` too, never `only_safeai`: OpenPulse did not look at it, so it cannot say it found no change (found in the first end-to-end run with SafeAI's exporter, where SafeAI lists `package.json` and `attest` reads only the lockfile). Nothing here changes a verdict, a contract version or an exit code.
 
 ## The question
 
@@ -101,7 +101,8 @@ Produced by OpenPulse for the same pull request. Draft shape:
 - `agreement` per file:
   - `match`: SafeAI and OpenPulse agree that the file changed;
   - `only_openpulse`: OpenPulse found a change SafeAI did not list;
-  - `only_safeai`: SafeAI listed a change OpenPulse did not find;
+  - `only_safeai`: SafeAI listed a change OpenPulse did not find: the file was an input to the run, compared with its base and unchanged;
+  - `not_compared`: OpenPulse could not compare the file: no routes document, a refused one, no base copy, or a file SafeAI listed that was not an input to the run (for example `package.json` when only `--lockfile` was given). Listed files of the last kind are also named in `unknowns`;
   - `hash_mismatch`: the file named is not the file checked out.
   Anything but `match` is reported. Only `hash_mismatch` refuses the routes document.
 - `policy` is the v0.23.0 outcome (A4) for the run. This is where the "MCP field" that A4 deferred lands: the agent interface gets the policy outcome through this document, not through a new MCP tool.

@@ -385,19 +385,34 @@ def build_change_evidence(
             }
         )
     inputs = {f["path"] for f in files}
+    uninspected = []
     for path, entry in listed.items():
         if path in inputs:
             continue
+        # Not an input to this run: OpenPulse did not look at it, so it neither
+        # found nor missed a change there (only_safeai would claim it did).
         if path in refused:
             agreement = "hash_mismatch"
         else:
-            agreement = "not_compared" if refused else "only_safeai"
+            agreement = "not_compared"
+            uninspected.append(path)
         out_files.append(
             {
                 "path": path,
                 "head_sha256": entry["head_sha256"],
                 "agreement": agreement,
                 "inspection_coverage": "NOT_APPLICABLE",
+            }
+        )
+
+    if uninspected and not refused:
+        unknowns.append(
+            {
+                "field": "files",
+                "reason": (
+                    f"{len(uninspected)} file(s) SafeAI listed as changed were not inputs to "
+                    "this run, so OpenPulse did not compare them: " + ", ".join(sorted(uninspected))
+                )[:500],
             }
         )
 

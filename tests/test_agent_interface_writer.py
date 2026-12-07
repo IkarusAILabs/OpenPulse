@@ -203,8 +203,61 @@ def test_a_change_safeai_did_not_list_and_one_openpulse_did_not_see_are_both_rep
     assert agreements == {
         "package-lock.json": "only_safeai",  # listed by SafeAI, unchanged for OpenPulse
         "web/package-lock.json": "only_openpulse",
-        "services/api/requirements.txt": "only_safeai",  # not an input to this run
+        # Not an input to this run: OpenPulse did not look, so it did not "not find" it.
+        "services/api/requirements.txt": "not_compared",
     }
+    uninspected = [u for u in doc["unknowns"] if u["field"] == "files"]
+    assert len(uninspected) == 1
+    assert "services/api/requirements.txt" in uninspected[0]["reason"]
+
+
+def test_only_safeai_means_compared_and_unchanged(schema):
+    """only_safeai is kept for a file OpenPulse compared with its base and found unchanged."""
+    doc = schema(
+        ai.build_change_evidence(
+            dependencies=[],
+            files=[dict(LOCK, changed=False)],
+            base_keys=set(),
+            routes=_routes(),
+            mismatches={},
+        )
+    )
+    assert [f["agreement"] for f in doc["files"]] == ["only_safeai"]
+    assert not [u for u in doc["unknowns"] if u["field"] == "files"]
+
+
+def test_a_listed_manifest_attest_was_not_given_is_not_compared(schema):
+    """SafeAI lists package.json next to the lockfile; attest read only the lockfile."""
+    routes = _routes()
+    routes[0]["changed_dependency_files"].append(
+        {"path": "package.json", "base_sha256": "b" * 64, "head_sha256": "c" * 64}
+    )
+    doc = schema(
+        ai.build_change_evidence(
+            dependencies=[LEFT_PAD], files=[LOCK], base_keys=set(), routes=routes, mismatches={}
+        )
+    )
+    agreements = {f["path"]: f["agreement"] for f in doc["files"]}
+    assert agreements == {"package-lock.json": "match", "package.json": "not_compared"}
+    package_json = next(f for f in doc["files"] if f["path"] == "package.json")
+    assert package_json["head_sha256"] == "c" * 64
+    assert doc["attribution"]["agents_with_routes"] == ["claude-code:.claude/settings.json"]
+
+
+def test_the_uninspected_unknown_stays_within_the_schema_limit(schema):
+    routes = _routes()
+    routes[0]["changed_dependency_files"].extend(
+        {"path": f"pkg{i:03d}/{'x' * 40}/requirements.txt", "base_sha256": None,
+         "head_sha256": "a" * 64}
+        for i in range(50)
+    )  # fmt: skip
+    doc = schema(
+        ai.build_change_evidence(
+            dependencies=[], files=[LOCK], base_keys=set(), routes=routes, mismatches={}
+        )
+    )
+    reason = next(u["reason"] for u in doc["unknowns"] if u["field"] == "files")
+    assert reason.startswith("50 file(s)") and len(reason) == 500
 
 
 def test_a_stale_document_is_refused_and_attribution_dropped(schema):
