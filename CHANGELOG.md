@@ -2,7 +2,9 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
-## Unreleased
+## 0.24.0 "Attributed Changes" — 2026-12-07
+
+Phase 16 (2027 alignment), item A3: the agent-to-dependency attribution interface with SafeAI, experimental (interface 0.1). For a pull request, `attest --change-evidence` (and the Action's `change-evidence`) writes one document listing each dependency the pull request adds or changes, with its verdicts, trust summary, evidence-contract hashes and the trust policy outcome. Given SafeAI's `agent-dependency-routes` document for the same pull request, it also names the agents whose dependency routes cover a changed file. SafeAI's document only labels the evidence: it never changes what is checked, and a stale or foreign one is refused. Two versioned JSON Schemas (`schemas/agent-interface/v0.1/`) define both documents. No verdict, exit code or evidence-contract change. Also: the comparators CI job no longer fails on Maven Central rate limits.
 
 ### Added
 
@@ -10,6 +12,10 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 - **A strict reader for SafeAI's routes document (Phase 16 item A3, step 2).** `core/agent_interface.py` reads `safeai.agent-dependency-routes` 0.1: at most 4 MiB, UTF-8 JSON without duplicate keys or `NaN`, every field checked as the schema defines it (without `jsonschema`, which is not a runtime dependency), and any other version refused by name. `verify_checkout` refuses a document whose files are not the checkout's bytes (a stale or foreign document), and never follows a path out of the checkout. A test holds the reader to the published schema: across 473 mutations of the example, it accepts exactly what the schema accepts. No command uses it yet.
 - **The builder for OpenPulse's evidence document (Phase 16 item A3, step 3).** `build_change_evidence` lists each added or changed dependency (versus the base files, or every one as added when there is no base, which it says) with its relationships, trust summary (null, never clean, when trust checks did not run) and evidence-contract hashes, plus the policy outcome. Per file, it states whether SafeAI's list agrees (`match`, `only_openpulse`, `only_safeai`, `not_compared`). A routes document whose files differ from the checkout, or that is for another repository, pull request or head commit, is refused: no attribution, and the reason is recorded. SafeAI's document never changes which dependencies are listed.
 - **`attest --change-evidence` and the Action's `change-evidence` (Phase 16 item A3, step 4; experimental).** `attest --change-evidence PATH` writes the dependency-change-evidence document for the run; `--agent-routes` gives SafeAI's document, and `--repository`, `--pull-request`, `--base-commit` and `--head-commit` the pull request context. A malformed or unknown-version routes document stops the run before any output; a stale or foreign one is recorded as refused, with a line on stderr. Paths must be repository-relative (run from the repository root). The Action gains the inputs `change-evidence` (off by default) and `agent-routes`, takes the pull request context from the event, and exposes `change-evidence-file`. Compare with the base branch by combining it with `trust: pull-request`. No exit code, contract or SARIF change.
+
+### Fixed
+
+- **The comparators CI job no longer fails on Maven Central rate limits (#379).** `evaluation/comparators/maven/fetch.py` retries HTTP 429, server errors and dropped connections (up to five attempts, honouring `Retry-After`, capped at 60 s), and CI caches the pinned jar by its SHA-256. The jar is still verified by hash whatever arrives.
 
 ## 0.23.0 "Not Established" — 2026-12-07
 
