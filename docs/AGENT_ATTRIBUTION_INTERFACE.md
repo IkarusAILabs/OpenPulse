@@ -1,6 +1,6 @@
 # Agent-to-dependency attribution interface (design note)
 
-**Status: proposed 2026-12-07 (Phase 16 item A3, decision 21). Design only; no code until decision 22, which also agrees this note with SafeAI's D-3.** Nothing here changes a verdict, a contract version or an exit code.
+**Status: approved 2026-12-07 (Phase 16 item A3, decision 22), with the open questions below answered as proposed. Step 1, the schemas, is in `schemas/agent-interface/v0.1/` with examples.** Nothing here changes a verdict, a contract version or an exit code.
 
 ## The question
 
