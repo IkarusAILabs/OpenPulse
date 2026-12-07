@@ -195,6 +195,7 @@ For pull requests made by coding agents, the action can write one document that 
 - **What is listed:** with `trust: pull-request` the base branch's manifest and lockfile are compared, and only added or changed dependencies are listed. Without it every dependency is listed as added, and the document says so.
 - **SafeAI's document only labels.** It never changes what is checked or listed. A file whose bytes differ from the checkout, or a document for another repository, pull request or head commit, is recorded as refused, with no attribution. A malformed document fails the step.
 - **The pull request context** (repository, number, base and head commit) comes from the workflow event, never from the pull request's files.
+- **Check out the pull request's head commit** when SafeAI's document is given: `actions/checkout` with `ref: ${{ github.event.pull_request.head.sha }}` and `fetch-depth: 0`. By default `actions/checkout` checks out a merge commit. SafeAI records the commit it sees, and OpenPulse compares it with the event's head commit, so a document made on the merge commit is refused as being for another head commit. SafeAI's Action (`agent-routes` input) stops with an error in that case. A combined workflow is in SafeAI's `docs/exports/agent-dependency-routes.md`.
 - **No exit code changes**, and the contracts and SARIF are unchanged.
 
 ## Watching the repositories of your dependencies (v0.21.0)
