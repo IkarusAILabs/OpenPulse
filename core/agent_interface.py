@@ -1,8 +1,8 @@
 """The agent-to-dependency attribution interface (Phase 16 item A3, decision 22).
 
 ``docs/AGENT_ATTRIBUTION_INTERFACE.md``. This module reads SafeAI's
-``safeai.agent-dependency-routes`` document (step 2); writing OpenPulse's
-``dependency-change-evidence`` comes next.
+``safeai.agent-dependency-routes`` document (step 2) and builds OpenPulse's
+``openpulse.dependency-change-evidence`` (step 3).
 
 The reader is strict, because the document is untrusted input: SafeAI
 builds it from repository configuration that a pull request can change.
@@ -212,45 +212,278 @@ def _file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def verify_checkout(doc: dict[str, Any], root: str | Path = ".") -> None:
-    """Refuse a document whose head files are not the checkout's (stale or foreign).
+def checkout_mismatches(doc: dict[str, Any], root: str | Path = ".") -> dict[str, str]:
+    """{path: why} for every file whose checkout bytes are not the document's.
 
     Each ``changed_dependency_files[].head_sha256`` must equal the SHA-256 of
     that file under ``root``; a ``null`` head (a deleted file) must not exist.
-    A path that resolves outside ``root`` (a symlink) is refused, never read.
+    A path that resolves outside ``root`` (a symlink) is a mismatch, never read.
     """
     base = Path(root).resolve()
+    out: dict[str, str] = {}
     for entry in doc["changed_dependency_files"]:
         rel = entry["path"]
-        candidate = base / rel
         try:
-            resolved = candidate.resolve()
+            resolved = (base / rel).resolve()
         except OSError as exc:
-            raise RoutesError(f"{rel}: cannot be resolved: {exc.strerror or exc}") from exc
+            out[rel] = f"cannot be resolved: {exc.strerror or exc}"
+            continue
         if resolved != base and base not in resolved.parents:
-            raise RoutesError(f"{rel}: resolves outside the checkout")
+            out[rel] = "resolves outside the checkout"
+            continue
         expected = entry["head_sha256"]
         if expected is None:
             if resolved.exists():
-                raise RoutesError(f"{rel}: listed as deleted, but it exists in the checkout")
+                out[rel] = "listed as deleted, but it exists in the checkout"
             continue
         if not resolved.is_file():
-            raise RoutesError(f"{rel}: listed as changed, but it is not in the checkout")
-        if _file_sha256(resolved) != expected:
-            raise RoutesError(
-                f"{rel}: the routes document names other bytes than the checkout "
+            out[rel] = "listed as changed, but it is not in the checkout"
+        elif _file_sha256(resolved) != expected:
+            out[rel] = (
+                "the routes document names other bytes than the checkout "
                 "(a stale or foreign document)"
             )
+    return out
+
+
+def verify_checkout(doc: dict[str, Any], root: str | Path = ".") -> None:
+    """Refuse a document whose head files are not the checkout's (stale or foreign)."""
+    for rel, why in checkout_mismatches(doc, root).items():
+        raise RoutesError(f"{rel}: {why}")
+
+
+# ---------------------------------------------------------------------------
+# Document 2: openpulse.dependency-change-evidence (step 3)
+# ---------------------------------------------------------------------------
+
+EVIDENCE_DOCUMENT = "openpulse.dependency-change-evidence"
+
+#: Which files a package manager's install route can change, by file name
+#: (SafeAI's ``DEPENDENCY_MANIFESTS``). A manager not listed covers nothing:
+#: attribution is never guessed. Publish routes change no file here.
+_MANAGER_FILES = {
+    "npm": ("package.json", "package-lock.json", "npm-shrinkwrap.json"),
+    "pnpm": ("package.json", "pnpm-lock.yaml"),
+    "yarn": ("package.json", "yarn.lock"),
+    "pip": ("requirements*.txt", "pyproject.toml", "setup.py", "setup.cfg"),
+    "uv": ("pyproject.toml", "uv.lock", "requirements*.txt"),
+    "poetry": ("pyproject.toml", "poetry.lock"),
+    "cargo": ("Cargo.toml", "Cargo.lock"),
+    "go": ("go.mod", "go.sum"),
+}
+_ATTRIBUTION_BASIS = (
+    "safeai.agent-dependency-routes 0.1, observed routes: an agent covers a file through "
+    "manifest:<that path>, or an install route of the package manager that writes it"
+)
+
+
+def route_covers(route: str, path: str) -> bool:
+    """Whether a SafeAI route lets an agent change the dependency file ``path``."""
+    import fnmatch
+
+    if route.startswith("manifest:"):
+        return route[len("manifest:") :] == path
+    manager, _, kind = route.partition(":")
+    if kind != "install":
+        return False
+    name = path.rsplit("/", 1)[-1]
+    return any(fnmatch.fnmatchcase(name, p) for p in _MANAGER_FILES.get(manager, ()))
+
+
+def _change(dep: dict[str, Any], base_keys: set[tuple[str, ...]] | None) -> str | None:
+    """added, changed, or None for a dependency the base already has at this version."""
+    from core.agent_tools import _dependency_key
+
+    if base_keys is None:
+        return "added"
+    key = _dependency_key(dep)
+    if key in base_keys:
+        return None
+    same_name = {k[:2] for k in base_keys if len(k) == 3}
+    return "changed" if len(key) == 3 and key[:2] in same_name else "added"
+
+
+def _summary(contracts: list[dict[str, Any]]) -> dict[str, int] | None:
+    for contract in contracts:
+        block = contract.get("trust_assurance")
+        if isinstance(block, dict) and isinstance(block.get("summary"), dict):
+            return dict(block["summary"])
+    return None
+
+
+def _agreement(
+    f: dict[str, Any], listed: dict[str, Any], routes_given: bool, refused: dict[str, str]
+) -> str | None:
+    """A file's agreement with SafeAI's list, or None when there is nothing to say."""
+    path = f["path"]
+    if path in refused:
+        return "hash_mismatch"
+    if not routes_given or refused or f.get("changed") is None:
+        return "not_compared"
+    if f["changed"]:
+        return "match" if path in listed else "only_openpulse"
+    return "only_safeai" if path in listed else None
+
+
+def build_change_evidence(
+    *,
+    dependencies: list[dict[str, Any]],
+    files: list[dict[str, Any]],
+    base_keys: set[tuple[str, ...]] | None,
+    policy: dict[str, Any] | None = None,
+    routes: tuple[dict[str, Any], str] | None = None,
+    mismatches: dict[str, str] | None = None,
+    context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """OpenPulse's dependency-change-evidence 0.1 for one run.
+
+    ``dependencies``: ``{"dep", "file", "contracts"}`` per dependency of the
+    run, ``file`` its repository-relative path and ``contracts`` its evidence
+    contracts. ``files``: ``{"path", "head_sha256", "changed",
+    "inspection_coverage"}`` per input file, ``changed`` True or False when
+    its base copy was compared and None when there was none. ``policy``:
+    ``{"outcome", "insufficient"}`` from ``core.policy_outcome``, or None.
+    ``routes``: (document, digest) from :func:`load_routes`, or None.
+    ``mismatches``: :func:`checkout_mismatches` for that document. A
+    mismatch, or a document for another repository, pull request or head
+    commit than ``context``, refuses the routes document: attribution is
+    then null and the reason is in ``unknowns``. Nothing here decides what
+    was checked; SafeAI's list of files only labels OpenPulse's evidence.
+    """
+    from core import trust_policy
+
+    unknowns: list[dict[str, str]] = []
+    context = dict(context or {})
+    routes_doc, routes_digest = routes if routes else (None, None)
+    refused = dict(mismatches or {})
+    if routes_doc is not None:
+        for field in ("repository", "pull_request", "head_commit"):
+            if context.get(field) is not None and context[field] != routes_doc[field]:
+                refused.setdefault("", f"the routes document is for another {field}")
+        if not refused:
+            for field in ("repository", "pull_request", "base_commit", "head_commit"):
+                if context.get(field) is None:
+                    context[field] = routes_doc[field]
+    if refused:
+        why = "; ".join(f"{p}: {w}" if p else w for p, w in refused.items())
+        unknowns.append({"field": "attribution", "reason": f"routes document refused: {why}"[:500]})
+
+    listed = {}
+    if routes_doc is not None:
+        listed = {e["path"]: e for e in routes_doc["changed_dependency_files"]}
+    out_files: list[dict[str, Any]] = []
+    for f in files:
+        agreement = _agreement(f, listed, routes_doc is not None, refused)
+        if agreement is None:
+            continue  # unchanged and not listed: nothing to say about this file
+        out_files.append(
+            {
+                "path": f["path"],
+                "head_sha256": f.get("head_sha256"),
+                "agreement": agreement,
+                "inspection_coverage": f.get("inspection_coverage") or "NOT_APPLICABLE",
+            }
+        )
+    inputs = {f["path"] for f in files}
+    for path, entry in listed.items():
+        if path in inputs:
+            continue
+        if path in refused:
+            agreement = "hash_mismatch"
+        else:
+            agreement = "not_compared" if refused else "only_safeai"
+        out_files.append(
+            {
+                "path": path,
+                "head_sha256": entry["head_sha256"],
+                "agreement": agreement,
+                "inspection_coverage": "NOT_APPLICABLE",
+            }
+        )
+
+    out_deps: list[dict[str, Any]] = []
+    for item in dependencies:
+        dep = item["dep"]
+        if dep.get("kind") != "package":
+            continue
+        change = _change(dep, base_keys)
+        if change is None:
+            continue
+        contracts = list(item.get("contracts") or [])
+        out_deps.append(
+            {
+                "label": trust_policy._label(dep),
+                "change": change,
+                "file": item["file"],
+                "trust_summary": _summary(contracts),
+                "relationships": [str(c["affected_dependency"]["relationship"]) for c in contracts],
+                "contract_hashes": [str(c["provenance"]["content_hash"]) for c in contracts],
+            }
+        )
+    if base_keys is None:
+        unknowns.append(
+            {
+                "field": "dependencies",
+                "reason": "no base files were given, so every dependency is listed as added",
+            }
+        )
+
+    attribution = None
+    if routes_doc is not None and not refused:
+        # A file OpenPulse saw change, or could not compare, may be an agent's.
+        candidates = [f["path"] for f in files if f.get("changed") is not False]
+        agents = sorted(
+            {
+                agent["agent_id"]
+                for agent in routes_doc["agents"]
+                if any(route_covers(r, p) for r in agent["routes"] for p in candidates)
+            }
+        )
+        attribution = {"agents_with_routes": agents, "basis": _ATTRIBUTION_BASIS}
+
+    policy_block = None
+    if policy is not None:
+        policy_block = {
+            "outcome": policy["outcome"],
+            "not_established": [
+                {
+                    "reason": i["reason"],
+                    "dependency": str(i["dependency"])[:300],
+                    "condition": None if i.get("condition") is None else str(i["condition"]),
+                }
+                for i in policy.get("insufficient") or []
+                if i.get("dependency")
+            ],
+        }
+
+    return {
+        "document": EVIDENCE_DOCUMENT,
+        "version": VERSION,
+        "repository": context.get("repository"),
+        "pull_request": context.get("pull_request"),
+        "base_commit": context.get("base_commit"),
+        "head_commit": context.get("head_commit"),
+        "routes_document_digest": routes_digest,
+        "files": out_files,
+        "dependencies": out_deps,
+        "policy": policy_block,
+        "attribution": attribution,
+        "unknowns": unknowns,
+    }
 
 
 __all__ = [
+    "EVIDENCE_DOCUMENT",
     "MAX_BYTES",
     "ROUTES_DOCUMENT",
     "VERSION",
     "RoutesError",
+    "build_change_evidence",
+    "checkout_mismatches",
     "digest",
     "load_routes",
     "parse_routes",
+    "route_covers",
     "validate_routes",
     "verify_checkout",
 ]
