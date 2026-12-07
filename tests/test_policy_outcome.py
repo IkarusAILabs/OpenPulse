@@ -306,3 +306,64 @@ def test_an_exit_code_that_would_be_ambiguous_is_refused(policy, code):
     result = _gate(str(COMPOSER), "--policy", policy, "--exit-insufficient", code)
     assert result.exit_code == 2
     assert "--exit-insufficient" in result.output
+
+
+# --- SARIF, the job summary and the Action (step 4) ----------------------------------------
+
+LOCKFILE_COMPOSER = str(COMPOSER)
+
+
+def test_attest_puts_what_was_not_established_in_sarif_and_the_summary(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    policy = tmp_path / "policy.yml"
+    policy.write_text(
+        yaml.safe_dump({"version": 1, "prohibit": ["digest_mismatch"]}), encoding="utf-8"
+    )
+    args = [
+        "attest", "--lockfile", LOCKFILE_COMPOSER, "--event", EVENT, "--replay",
+        "--policy", str(policy), "--output", "c.jsonl", "--sarif", "r.sarif", "--summary", "s.md",
+    ]  # fmt: skip
+    result = CliRunner().invoke(cli, args)
+    assert result.exit_code == 0, result.output
+    run = json.loads((tmp_path / "r.sarif").read_text(encoding="utf-8"))["runs"][0]
+    assert run["properties"]["policy_outcome"] == "INSUFFICIENT_EVIDENCE"
+    assert run["properties"]["policy_not_established"] == 3
+    notes = [r for r in run["results"] if r["ruleId"] == "openpulse/policy/insufficient-evidence"]
+    assert len(notes) == 3 and {r["level"] for r in notes} == {"note"}
+    assert {r["properties"]["reason"] for r in notes} == {"ecosystem_not_covered"}
+    assert all(r["properties"]["used_in_verdict"] is False for r in notes)
+    assert all(
+        r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"].endswith("composer.lock")
+        for r in notes
+    )
+    rule = {r["id"]: r for r in run["tool"]["driver"]["rules"]}
+    assert "openpulse/policy/insufficient-evidence" in rule
+    summary = (tmp_path / "s.md").read_text(encoding="utf-8")
+    assert "- Trust policy outcome: **INSUFFICIENT_EVIDENCE**" in summary
+    assert "### Trust policy: not established" in summary
+    # Notes never land in the verdict table.
+    verdict_table = summary.split("### Trust policy")[0]
+    assert "ecosystem_not_covered" not in verdict_table
+
+
+def test_without_a_policy_sarif_names_no_outcome(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    args = [
+        "attest", "--lockfile", LOCKFILE_COMPOSER, "--event", EVENT, "--replay",
+        "--output", "c.jsonl", "--sarif", "r.sarif", "--summary", "s.md",
+    ]  # fmt: skip
+    assert CliRunner().invoke(cli, args).exit_code == 0
+    run = json.loads((tmp_path / "r.sarif").read_text(encoding="utf-8"))["runs"][0]
+    assert run["properties"]["policy_outcome"] is None
+    assert not [r for r in run["results"] if r["ruleId"].startswith("openpulse/policy/")]
+    assert "Trust policy" not in (tmp_path / "s.md").read_text(encoding="utf-8")
+
+
+def test_the_action_exposes_the_policy_outcome_from_both_paths():
+    action = yaml.safe_load((ROOT / "action.yml").read_text(encoding="utf-8"))
+    value = action["outputs"]["policy-outcome"]["value"]
+    assert "steps.run.outputs.policy-outcome" in value
+    assert "steps.gate.outputs.policy-outcome" in value
+    run = next(s for s in action["runs"]["steps"] if s.get("id") == "run")["run"]
+    assert 'echo "policy-outcome=$outcome"' in run
+    assert '.get("policy_outcome")' in run

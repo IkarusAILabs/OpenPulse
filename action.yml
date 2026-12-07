@@ -181,6 +181,14 @@ outputs:
       With `gate`: the directory of gate receipts, one per gated file. Verify it
       immediately before install: `openpulse gate --verify-receipt <dir> FILE...`
     value: ${{ steps.gate.outputs.receipts }}
+  policy-outcome:
+    description: >-
+      With a trust policy: PASS, VIOLATION or INSUFFICIENT_EVIDENCE (no
+      violation, but something the policy asks about could not be
+      established, for example a source that did not answer, or a package in
+      an ecosystem the checks do not cover). Empty without a policy.
+      threshold-breached is unchanged
+    value: ${{ steps.run.outputs.policy-outcome || steps.gate.outputs.policy-outcome }}
   history-status:
     description: >-
       With `history: on`: OK (a history was restored and passed the audit) or
@@ -509,6 +517,8 @@ runs:
         cat "$summary"
 
         coverage="$("$OPENPULSE_BIN/python" -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["runs"][0]["properties"]["inspection_coverage"])' "$IN_SARIF")"
+        # A4: the trust policy outcome, empty without a policy.
+        outcome="$("$OPENPULSE_BIN/python" -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["runs"][0]["properties"].get("policy_outcome") or "")' "$IN_SARIF")"
         if [ "$coverage" != "COMPLETE" ] && [ "$coverage" != "NOT_APPLICABLE" ]; then
           echo "::warning title=OpenPulse coverage::repository inspection coverage $coverage - results are not a clean bill of health"
         fi
@@ -521,6 +531,7 @@ runs:
           echo "contracts-file=$IN_CONTRACTS"
           echo "inspection-coverage=$coverage"
           echo "threshold-breached=$breached"
+          echo "policy-outcome=$outcome"
         } >> "$GITHUB_OUTPUT"
         if [ -n "$new_file" ] && [ -f "$new_file" ]; then
           new_count="$("$OPENPULSE_BIN/python" -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["new_facts"])' "$new_file")"

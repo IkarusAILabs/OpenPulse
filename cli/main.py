@@ -776,11 +776,14 @@ def _policy_violations(
             ]
             if uncovered:
                 insufficient.append(
-                    _outcome.item(
-                        _outcome.ECOSYSTEM_NOT_COVERED,
-                        _policy._label(dep),
-                        condition=", ".join(uncovered),
-                        detail=f"no trust or digest check exists for {dep.get('ecosystem')}",
+                    dict(
+                        _outcome.item(
+                            _outcome.ECOSYSTEM_NOT_COVERED,
+                            _policy._label(dep),
+                            condition=", ".join(uncovered),
+                            detail=f"no trust or digest check exists for {dep.get('ecosystem')}",
+                        ),
+                        index=index,
                     )
                 )
         if gated and loaded.needs_trust:
@@ -806,7 +809,7 @@ def _policy_violations(
                     )
                     break
     if insufficient is not None:
-        insufficient += [_outcome.from_unchecked(v) for v in unchecked]
+        insufficient += [dict(_outcome.from_unchecked(v), index=v["index"]) for v in unchecked]
     if fail_unchecked and loaded.unchecked == "fail":
         violations += unchecked
     elif unchecked:
@@ -4017,6 +4020,23 @@ def attest(
         for v in violations
         if v["index"] in labels
     ]
+    # The policy outcome (A4) for SARIF and the job summary: what could not
+    # be established, located like the violations.
+    policy_result = None
+    if loaded_policy is not None:
+        from core import policy_outcome as _outcome
+
+        real = [v for v in violations if not str(v.get("condition", "")).startswith("unchecked ")]
+        policy_result = {
+            "outcome": _outcome.outcome(real, insufficient),
+            "insufficient": [
+                dict(i, uri=uris[i["index"]])
+                for i in insufficient
+                if i.get("counted")
+                and isinstance(i.get("index"), int)
+                and 0 <= i["index"] < len(uris)
+            ],
+        }
     # What this run detected for the first time (W4), from the combined
     # per-dependency verdicts `check` records. Recorded before any gate
     # exits: a failed gate does not make the detection less true.
@@ -4063,6 +4083,7 @@ def attest(
             tool_version=openpulse_version(),
             coverage=coverage_override,
             trust_violations=located,
+            policy_outcome=policy_result,
         )
         if sarif_path:
             _Path(sarif_path).write_text(
