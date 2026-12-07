@@ -147,7 +147,9 @@ The run found three things:
 - `attest` needs an `--event`, which the example here first left out.
 - Agent identifiers are SafeAI's opaque manifest IDs.
 
-Still open before the interface leaves experimental 0.1: a run inside a real CI workflow (both Actions, on a real pull request), and a SafeAI release that contains the exporter.
+**In real CI, 2026-12-07.** SafeAI released the exporter and its Action input in v2.18.0. Both Actions then ran together on a real pull request in a private test repository holding the same npm change, with the workflow from SafeAI's `docs/exports/agent-dependency-routes.md`: SafeAI v2.18.0, then OpenPulse at `main` 4dbae98 with `trust: pull-request`. The routes document was accepted, both documents name the same repository, pull request and head commit, `package-lock.json` is `match` and `package.json` `not_compared` (in `unknowns`), the agent is attributed, and the trust summaries of the 8 changed packages come from live checks. The first attempt failed only because PyPI had not yet served the minutes-old release to the runner; the rerun passed.
+
+Still open before the interface leaves experimental 0.1: an owner decision to call it 1.0 (open question 1 below), ideally after a pull request made by a real coding agent rather than an added configuration.
 
 Size: M in total, in three or four PRs. SafeAI's side (document 1) is D-3 there.
 
