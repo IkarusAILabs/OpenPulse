@@ -2,6 +2,12 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
+## Unreleased
+
+### Added
+
+- **Schemas for the agent-to-dependency attribution interface, v0.1 (Phase 16 item A3, experimental).** `schemas/agent-interface/v0.1/` holds the JSON Schemas (draft 2020-12) for the two documents in `docs/AGENT_ATTRIBUTION_INTERFACE.md`: SafeAI's `agent-dependency-routes` (which agent held which dependency route in a pull request) and OpenPulse's `dependency-change-evidence` (verdicts, trust summary, evidence-contract hashes and the policy outcome for each added or changed dependency). Examples are in `examples/`. Paths and routes refuse `..` and absolute paths; every hash is a fixed-format SHA-256. The verdict, coverage and trust-summary vocabularies are pinned to evidence contract 2.4, and the policy vocabulary to `core/policy_outcome.py`, by tests. Nothing reads or writes these documents yet.
+
 ## 0.23.0 "Not Established" — 2026-12-07
 
 Phase 16 (2027 alignment), item A4. A trust-policy run has three answers, not two: a violation, a pass, or `INSUFFICIENT_EVIDENCE` when something the policy asks about could not be established. `openpulse gate`, `check --policy` and `attest --policy` name the outcome and say why, by reason; SARIF, the job summary, the gate receipt and the GitHub Action carry it. The gate no longer counts a Composer, NuGet or Cargo package as checked when no check exists for it. No exit code changes unless you opt in with `--exit-insufficient`, no verdict changes, and no contract version change.
