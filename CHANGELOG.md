@@ -4,9 +4,14 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ## Unreleased
 
+### Added
+
+- **The agent interface's first end-to-end run, recorded (Phase 16 item A3).** SafeAI's real `safeai manifest agent-routes` output for a real dependency change (`actions/checkout` pull request 2462; the agent configuration added for the run) was fed to `attest --agent-routes`. The documents both sides wrote are kept byte for byte in `data/fixtures/agent-interface-e2e/` with a README on how they were made, and `tests/test_agent_interface_recorded.py` holds them to the strict reader and the v0.1 schemas. The run is what found the `only_safeai` labelling of `package.json` fixed below.
+
 ### Fixed
 
 - **Change evidence: a file SafeAI listed that was not an input to the run is `not_compared`, not `only_safeai` (Phase 16 item A3).** `only_safeai` said OpenPulse found no change in a file it never read. In the first end-to-end run with SafeAI's `safeai manifest agent-routes`, every npm pull request that touched `package.json` would have shown it, since SafeAI lists `package.json` and `attest` reads only the lockfile. Such files are now `not_compared` and named in one `unknowns` entry; `only_safeai` keeps its meaning for an input compared with its base and found unchanged. Schemas unchanged (the value was already in the enum).
+- **`docs/AGENT_ATTRIBUTION_INTERFACE.md` example.** The `attest` command now includes `--event`, without which `attest` refuses to run, and the SafeAI command's line break is restored.
 
 ## 0.24.0 "Attributed Changes" — 2026-12-07
 
