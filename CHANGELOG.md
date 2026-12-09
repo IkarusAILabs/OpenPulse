@@ -2,7 +2,9 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
-## Unreleased
+## 0.24.1 — 2026-12-09
+
+A patch for the experimental agent attribution interface (v0.24.0), found by its first end-to-end run with SafeAI's exporter. No verdict, exit code, schema or evidence-contract change; no upgrade notes.
 
 ### Added
 

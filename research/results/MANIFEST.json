@@ -1,7 +1,7 @@
 {
  "source_sha256": "fe72789694b02021b2c10c75420eec507340d87c296f8462c3bfc0b18392a7ff",
  "source_files": 240,
- "commit": "1daa11c8d80c1e1847af7fb0c7e982dd70581a2d",
+ "commit": "a03877450f25a35eeb5dc5e4a74b81e744338043",
  "tracked_tree_clean": false,
  "python": "3.14.6",
  "packages": {
