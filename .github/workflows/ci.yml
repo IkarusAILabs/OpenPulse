@@ -189,6 +189,11 @@ jobs:
       # is per run, so no earlier run's cache is ever restored here.
       - name: Write a keyed history
         id: history-key
+        env:
+          # Threat: Git Bash on Windows rewrites an env value starting with
+          # `/` into a Windows path, so a key that starts with `/` would not
+          # parse (it failed main once in 64 runs before keys went URL-safe).
+          MSYS2_ENV_CONV_EXCL: OPENPULSE_HISTORY_KEY
         run: |
           set -euo pipefail
           key="$("$OPENPULSE_BIN/openpulse" history-key generate 2>/dev/null)"

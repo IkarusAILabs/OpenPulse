@@ -316,6 +316,9 @@ runs:
       env:
         OPENPULSE_HISTORY_KEY: ${{ inputs.history-key }}
         OPENPULSE_HISTORY_KEYS_PREVIOUS: ${{ inputs.history-previous-keys }}
+        # Git Bash on Windows runners rewrites an env value starting with `/`
+        # into a Windows path; a standard-base64 key can start with `/`.
+        MSYS2_ENV_CONV_EXCL: OPENPULSE_HISTORY_KEY
         RESTORED: ${{ steps.history-restore.outputs.cache-matched-key }}
       run: |
         set -euo pipefail
@@ -379,6 +382,9 @@ runs:
         # The history key MACs what observe-repositories records; env only.
         OPENPULSE_HISTORY_KEY: ${{ inputs.history-key }}
         OPENPULSE_HISTORY_KEYS_PREVIOUS: ${{ inputs.history-previous-keys }}
+        # Git Bash on Windows runners rewrites an env value starting with `/`
+        # into a Windows path; a standard-base64 key can start with `/`.
+        MSYS2_ENV_CONV_EXCL: OPENPULSE_HISTORY_KEY
         IN_POLICY: ${{ inputs.policy }}
         IN_BASE_SHA: ${{ inputs.base-sha }}
         IN_TOKEN: ${{ inputs.github-token }}
