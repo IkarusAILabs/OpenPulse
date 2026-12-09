@@ -2,13 +2,18 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
+## Unreleased
+
+### Added
+
+- **`uv.lock` is read (part of #386; #393, thanks @iannini25).** uv's lockfile joins `package-lock.json`, `poetry.lock` and `Cargo.lock`: each package pinned from PyPI becomes a checkable dependency, with its sdist and wheel sha256 digests for the gate's digest check. The project itself (`editable`, `virtual`), `path`, `directory`, `git` and `url` sources, and packages from any index other than `https://pypi.org/simple` (a company index or a mirror, whose names on pypi.org may be other projects) are skipped, each with its reason. A uv.lock is recognised by its `requires-python` or its table-valued `source`, so it is never read as a Cargo.lock. A repository whose only lockfile is `uv.lock` now inspects COMPLETE, and the pre-commit hook gates `uv.lock`.
+
 ## 0.24.1 — 2026-12-09
 
 A patch for the experimental agent attribution interface (v0.24.0), found by its first end-to-end run with SafeAI's exporter. No verdict, exit code, schema or evidence-contract change; no upgrade notes.
 
 ### Added
 
-- **`uv.lock` is read (part of #386; #393, thanks @iannini25).** uv's lockfile joins `package-lock.json`, `poetry.lock` and `Cargo.lock`: each package pinned from PyPI becomes a checkable dependency, with its sdist and wheel sha256 digests for the gate's digest check. The project itself (`editable`, `virtual`), `path`, `directory`, `git` and `url` sources, and packages from any index other than `https://pypi.org/simple` (a company index or a mirror, whose names on pypi.org may be other projects) are skipped, each with its reason. A uv.lock is recognised by its `requires-python` or its table-valued `source`, so it is never read as a Cargo.lock. A repository whose only lockfile is `uv.lock` now inspects COMPLETE, and the pre-commit hook gates `uv.lock`.
 - **The agent interface's first end-to-end run, recorded (Phase 16 item A3).** SafeAI's real `safeai manifest agent-routes` output for a real dependency change (`actions/checkout` pull request 2462; the agent configuration added for the run) was fed to `attest --agent-routes`. The documents both sides wrote are kept byte for byte in `data/fixtures/agent-interface-e2e/` with a README on how they were made, and `tests/test_agent_interface_recorded.py` holds them to the strict reader and the v0.1 schemas. The run is what found the `only_safeai` labelling of `package.json` fixed below.
 
 ### Fixed
