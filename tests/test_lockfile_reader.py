@@ -643,3 +643,51 @@ class TestUvReader:
         assert set(digests) == {("PyPI", "celery", "5.4.0"), ("PyPI", "django", "4.2")}
         assert len(digests[("PyPI", "celery", "5.4.0")]["sha256"]) == 2
         assert digests[("PyPI", "django", "4.2")] == {"sha256": ["0" * 64]}
+
+    @pytest.mark.parametrize(
+        "index", ["https://pypi.internal.example/simple", "https://mirror.example/pypi/simple"]
+    )
+    def test_a_package_from_another_index_is_skipped_with_no_digests(self, index, tmp_path):
+        """Its name on pypi.org may be another project: no lookup, no digest compare."""
+        lock = tmp_path / "uv.lock"
+        lock.write_text(
+            'version = 1\nrequires-python = ">=3.11"\n\n'
+            '[[package]]\nname = "acme-utils"\nversion = "1.0.0"\n'
+            f'source = {{ registry = "{index}" }}\n'
+            'sdist = { url = "https://x/acme-utils-1.0.0.tar.gz", hash = "sha256:'
+            + "a" * 64
+            + '" }\n',
+            encoding="utf-8",
+        )
+        deps, skipped, fmt = read_lockfile(str(lock))
+        assert fmt == "uv" and deps == []
+        assert skipped == [
+            f"`acme-utils`: registry `{index}` is not PyPI - identity would be a guess"
+        ]
+        assert lockfile_digests(str(lock)) == {}
+
+    def test_the_pypi_index_with_a_trailing_slash_is_pypi(self):
+        doc = {
+            "version": 1,
+            "requires-python": ">=3.11",
+            "package": [
+                {
+                    "name": "pkg",
+                    "version": "1.0",
+                    "source": {"registry": "https://pypi.org/simple/"},
+                }
+            ],
+        }
+        deps, skipped = load_uv_lock_doc(doc)
+        assert [(d["package"], d["version"]) for d in deps] == [("pkg", "1.0")] and skipped == []
+
+    def test_a_uv_lock_without_requires_python_is_still_uv_not_cargo(self, tmp_path):
+        lock = tmp_path / "uv.lock"
+        lock.write_text(
+            'version = 1\n\n[[package]]\nname = "requests"\nversion = "2.32.0"\n'
+            'source = { registry = "https://pypi.org/simple" }\n',
+            encoding="utf-8",
+        )
+        deps, skipped, fmt = read_lockfile(str(lock))
+        assert fmt == "uv"
+        assert [(d["package"], d["ecosystem"]) for d in deps] == [("requests", "PyPI")]

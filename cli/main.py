@@ -3003,7 +3003,7 @@ def _load_check_inputs(
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / Cargo.lock) — pinned entries only, "
+    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Cargo.lock) — pinned entries only, "
     "composable with --watchlist/--sbom/--spdx",
 )
 @click.option(
@@ -3383,7 +3383,7 @@ def check(
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / Cargo.lock) — pinned entries only, "
+    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Cargo.lock) — pinned entries only, "
     "composable with --watchlist/--sbom/--spdx",
 )
 @click.option(
@@ -3539,7 +3539,7 @@ def digest(
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / Cargo.lock) — pinned entries only, "
+    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Cargo.lock) — pinned entries only, "
     "composable with --watchlist/--sbom/--spdx",
 )
 @click.option(
@@ -3728,7 +3728,7 @@ def _warnings_gate(built, fail_on, inspections) -> None:
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / Cargo.lock), pinned entries only",
+    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Cargo.lock), pinned entries only",
 )
 @click.option(
     "--manifest",
@@ -4345,7 +4345,9 @@ def sweep(store, projects, out, history_key_file=None, history_previous_keys_fil
 @click.option("--spdx", type=click.Path(exists=True), help="SPDX SBOM (JSON, 2.x)")
 @click.option("--images", type=click.Path(exists=True), help="Container image inventory")
 @click.option(
-    "--lockfile", type=click.Path(exists=True), help="package-lock.json / poetry.lock / Cargo.lock"
+    "--lockfile",
+    type=click.Path(exists=True),
+    help="package-lock.json / poetry.lock / uv.lock / Cargo.lock",
 )
 @click.option(
     "--manifest",

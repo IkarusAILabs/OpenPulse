@@ -350,13 +350,33 @@ def load_nuget_lock_doc(doc: dict[str, Any]) -> tuple[list[dict[str, Any]], list
 
 
 def is_uv_lock_doc(doc: dict[str, Any]) -> bool:
-    """True for a uv.lock: an integer root `version` beside `requires-python`.
+    """True for a uv.lock: an integer root `version` and uv's own markers.
 
     Cargo.lock also has an integer root `version` and `[[package]]` tables, so
     `version` alone would name the wrong format. uv writes the project's
-    `requires-python` at the root of every lock; Cargo never does.
+    `requires-python` at the root, and each package's `source` as a table
+    (`{ registry = ... }`); Cargo writes neither (its `source` is a string).
+    Either marker is enough, so a lock without `requires-python` is still
+    read as uv rather than as a Cargo.lock with every package skipped.
     """
-    return isinstance(doc.get("version"), int) and isinstance(doc.get("requires-python"), str)
+    if not isinstance(doc.get("version"), int):
+        return False
+    if isinstance(doc.get("requires-python"), str):
+        return True
+    packages = doc.get("package")
+    return isinstance(packages, list) and any(
+        isinstance(p, dict) and isinstance(p.get("source"), dict) for p in packages
+    )
+
+
+#: The PyPI index as uv records it. A package from any other index (a company
+#: index, a mirror) is skipped: its name on pypi.org may be another project.
+_UV_PYPI_INDEX = "https://pypi.org/simple"
+
+
+def _uv_registry_is_pypi(source: Any) -> bool:
+    url = source.get("registry") if isinstance(source, dict) else None
+    return isinstance(url, str) and url.rstrip("/") == _UV_PYPI_INDEX
 
 
 def _uv_source_kind(source: Any) -> str | None:
@@ -373,12 +393,15 @@ def load_uv_lock_doc(doc: dict[str, Any]) -> tuple[list[dict[str, Any]], list[st
     checkable: the project itself (`editable`/`virtual`), local `path` and
     `directory` packages, `git` checkouts and direct `url` archives are real
     dependencies, but their registry identity would be a guess, so they are
-    skipped and recorded instead.
+    skipped and recorded instead. So is a package from an index other than
+    PyPI: the same name on pypi.org may belong to another project.
     """
     if not isinstance(doc, dict):
         raise ValueError("uv.lock must be a mapping")
     if not is_uv_lock_doc(doc):
-        raise ValueError("uv.lock needs an integer root `version` and `requires-python`")
+        raise ValueError(
+            "uv.lock needs an integer root `version` and `requires-python` or table sources"
+        )
     packages = doc.get("package", [])
     if not isinstance(packages, list):
         raise ValueError("uv.lock `package` must be a list of tables")
@@ -398,11 +421,23 @@ def load_uv_lock_doc(doc: dict[str, Any]) -> tuple[list[dict[str, Any]], list[st
         if not isinstance(version, str) or not version:
             skipped.append(f"`{label}`: no pinned version - skipped, never range-guessed")
             continue
-        kind = _uv_source_kind(entry.get("source"))
+        source = entry.get("source")
+        kind = _uv_source_kind(source)
+        if kind is None:
+            skipped.append(
+                f"`{label}`: no usable source - not a registry pin, identity would be a guess"
+            )
+            continue
         if kind != "registry":
             skipped.append(
                 f"`{label}`: source `{kind}` is not a registry pin "
                 "(editable/virtual/path/directory/git/url) - identity would be a guess"
+            )
+            continue
+        if not _uv_registry_is_pypi(source):
+            skipped.append(
+                f"`{label}`: registry `{source.get('registry')}` is not PyPI "
+                "- identity would be a guess"
             )
             continue
         key = (name.lower(), version)
@@ -522,7 +557,7 @@ def lockfile_digests(path: str) -> LockedDigests:
             if not isinstance(entry, dict):
                 continue
             name, version = entry.get("name"), entry.get("version")
-            if _uv_source_kind(entry.get("source")) != "registry":
+            if not _uv_registry_is_pypi(entry.get("source")):
                 continue
             hashes = _uv_sha256(entry)
             if isinstance(name, str) and isinstance(version, str) and hashes:

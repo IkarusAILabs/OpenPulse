@@ -40,7 +40,7 @@ Every result carries the evidence URLs and the `provenance.content_hash` of the 
 | Input | Default | Meaning |
 |---|---|---|
 | `manifest` | | `requirements.txt` / `pyproject.toml` / `pom.xml` / `go.mod` / `Cargo.toml` |
-| `lockfile` | | `package-lock.json` / `poetry.lock` / `Cargo.lock` |
+| `lockfile` | | `package-lock.json` / `poetry.lock` / `uv.lock` / `Cargo.lock` |
 | `sbom` | | CycloneDX JSON |
 | `spdx` | | SPDX 2.x JSON |
 | `images` | | Container image inventory |

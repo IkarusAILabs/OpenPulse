@@ -12,7 +12,7 @@ inputs:
     required: false
     default: ''
   lockfile:
-    description: package-lock.json / poetry.lock / Cargo.lock path
+    description: package-lock.json / poetry.lock / uv.lock / Cargo.lock path
     required: false
     default: ''
   sbom:
