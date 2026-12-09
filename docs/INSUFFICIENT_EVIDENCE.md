@@ -1,6 +1,6 @@
 # Insufficient evidence as its own outcome (design note)
 
-**Status: proposed 2026-12-06 (Phase 16 item A4, decision 21). Design only; no code until this note is approved.** Nothing here changes a verdict, a default, or an exit code for an existing user.
+**Status: implemented and released in v0.23.0 "Not Established", 2026-12-07 (Phase 16 item A4, decision 21; #374-#377).** Proposed 2026-12-06; the design below is kept as approved, and "As built" and the answered questions at the end record where the implementation settled. Nothing here changes a verdict, a default, or an exit code for an existing user.
 
 ## The problem
 
@@ -53,7 +53,7 @@ Two situations are **listed but do not make the outcome insufficient by default*
 
 Both are included in the machine-readable list with `counted: false`, so a consumer can see them.
 
-The outcome is computed by one function (proposed `core/policy_outcome.py`) from the violations and the insufficient items, so `gate`, `check`, `attest`, the Action and the MCP tools cannot disagree.
+The outcome is computed by one function (`core/policy_outcome.py`) from the violations and the insufficient items, so `gate`, `check`, `attest`, the Action and the MCP tools cannot disagree.
 
 ### Exit codes stay as they are
 
@@ -85,7 +85,7 @@ The outcome is computed by one function (proposed `core/policy_outcome.py`) from
 | SARIF | One `note` result per insufficient item under `openpulse/policy/insufficient-evidence`; never `error` | Additive |
 | Job summary | A line with the outcome and the reasons | Additive |
 | Evidence contract | **No change in the first step.** `trust_assurance` already records `NOT_PERFORMED` per check. Putting the run-level outcome in the contract would be contract 2.5.0 and needs its own decision | – |
-| MCP (`check_dependency_file`) | The answer gains `policy_outcome` next to the existing fields, for the A3 interface. **Deferred to A3 (2026-12-07):** the MCP tools apply no trust policy today, so the field needs a decision on how a policy reaches them first | Additive |
+| MCP (`check_dependency_file`) | Proposed: the answer gains `policy_outcome`. **Not built.** The MCP tools apply no trust policy, so agents get the outcome through A3's change-evidence document instead (its `policy` block, v0.24.0; `docs/AGENT_ATTRIBUTION_INTERFACE.md`) | – |
 
 ## What does not change
 
@@ -94,20 +94,26 @@ The outcome is computed by one function (proposed `core/policy_outcome.py`) from
 - The frozen evaluation (`evaluation/`, the freeze tags).
 - `unchecked: fail|pass` and what it does today.
 
-## Implementation, after approval
+## Implementation (done, v0.23.0)
 
-Each step is one pull request with tests:
+Each step was one pull request with tests:
 
 1. `core/policy_outcome.py`: the outcome and the reason list, with unit tests for precedence and every reason.
 2. `gate`: compute the outcome; `ecosystem_not_covered` items for policies whose checks do not exist for an ecosystem; the corrected pass line; receipt 1.1. A bypass test in `tests/test_gate_bypass.py` pins that a Composer, NuGet or Cargo package under a digest policy is reported as not established, never counted as checked.
 3. `check --policy` and `attest --policy`: the same outcome and summary line; `--exit-insufficient`.
-4. Action output, SARIF results, job summary line, MCP field; `docs/TRUST_POLICY.md` and `docs/GITHUB_ACTION.md`.
+4. Action output, SARIF results, job summary line; `docs/TRUST_POLICY.md` and `docs/GITHUB_ACTION.md` (#377). The MCP field was not built; see the table above.
 
-Size: S to M in total. No contract version change.
+No contract version change.
 
-## Open questions for the owner
+### As built
 
-1. **Should `ecosystem_not_covered` count by default in `gate`?** Proposed: no, reported only, until Composer, NuGet and Cargo digests are checked. Counting it would fail every such gate today.
-2. **Is `--exit-insufficient` the right opt-in**, or should the policy file carry it (`insufficient: fail|pass|report`), so the base branch's policy decides in the Action?
-3. **Is 3 the suggested distinct exit code?** It is unused today (0, 1, 2 are taken).
-4. **Should the run-level outcome enter the evidence contract later** (2.5.0), once A3 shows SafeAI needs it there rather than in the MCP answer?
+- Reasons and whether they count toward `INSUFFICIENT_EVIDENCE`: `check_not_run`, `budget_spent`, `ecosystem_not_covered` and `file_unreadable` count; `entry_unpinned` and `coverage_partial` are listed with `counted: false` and never change the outcome (`REASONS` in `core/policy_outcome.py`).
+- Only `check_not_run` and `budget_spent` fail `gate` by default under `unchecked: fail` (`GATE_FAILING`), exactly as before. `ecosystem_not_covered` makes the outcome `INSUFFICIENT_EVIDENCE` but keeps exit 0 unless `--exit-insufficient` is given.
+- `--exit-insufficient N` accepts 1 to 125 and refuses 2 (the usage-error code); 0 is outside the range. It applies only after every other gate of the command (`--fail-on`, coverage) passed; a violation still exits 1.
+
+## Questions asked before implementation, and how they were settled
+
+1. **Should `ecosystem_not_covered` count by default in `gate`?** Settled: it counts toward the outcome (the gate no longer reports such packages as checked), but it does not change the exit code by default.
+2. **Is `--exit-insufficient` the right opt-in**, or should the policy file carry it? Settled: the CLI flag, on all three commands. No new policy key; `unchecked: fail|pass` is unchanged.
+3. **Is 3 the suggested distinct exit code?** Settled: the user chooses N; 3 is suggested in the help and docs; 2 is refused.
+4. **Should the run-level outcome enter the evidence contract later** (2.5.0)? Settled for now: no contract change. A3 carries the outcome to SafeAI and agents in its change-evidence document. A contract change would still need its own decision.
