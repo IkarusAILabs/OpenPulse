@@ -112,6 +112,7 @@ SUPPORTED_LOCKFILES = {
     "composer.lock",
     "packages.lock.json",
     "go.sum",
+    "uv.lock",
 }
 
 SUPPORTED_SBOMS = {
@@ -133,7 +134,6 @@ SUPPORTED_INVENTORIES = {
 UNSUPPORTED_DEPENDENCY_FILES = {
     "yarn.lock",
     "pnpm-lock.yaml",
-    "uv.lock",
     "Pipfile",
     "Pipfile.lock",
     "bun.lock",

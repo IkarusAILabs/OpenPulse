@@ -248,7 +248,7 @@ Minor, additive. `inspection_coverage` has a required `scope`: what the reposito
 |---|---|
 | `repository`, `ref`, `commit` | The repository, the branch read, and the commit every file was read at |
 | `file_patterns` | The dependency file names and patterns that were read (`requirements.txt`, `requirements*.txt`, `*.csproj`, ...) |
-| `recognised_not_read` | Dependency file names recognised but not read (`yarn.lock`, `uv.lock`, ...); each one present makes coverage PARTIAL |
+| `recognised_not_read` | Dependency file names recognised but not read (`yarn.lock`, `Pipfile.lock`, ...); each one present makes coverage PARTIAL |
 | `skipped_directories` | `[{directory, files}]`: directories not searched (`node_modules`, `vendor`, hidden directories, ...) and how many files each held, most first. At most 50 are named; `directory: null` sums the rest and any name outside `[A-Za-z0-9._-]` |
 | `tree_entries` | Entries in the repository tree |
 | `limits` | `max_tree_entries`, `max_files`, `max_file_bytes`, `max_total_bytes` |

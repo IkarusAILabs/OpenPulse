@@ -11,6 +11,8 @@ from core.lockfile_reader import (
     load_nuget_lock_doc,
     load_package_lock_doc,
     load_poetry_lock_doc,
+    load_uv_lock_doc,
+    lockfile_digests,
     read_lockfile,
 )
 from core.risk.check import check_dependency
@@ -21,6 +23,7 @@ POETRY_FIXTURE = "data/fixtures/lockfiles/poetry.lock"
 CARGO_FIXTURE = "data/fixtures/lockfiles/Cargo.lock"
 COMPOSER_FIXTURE = "data/fixtures/lockfiles/composer.lock"
 NUGET_FIXTURE = "data/fixtures/lockfiles/packages.lock.json"
+UV_FIXTURE = "data/fixtures/lockfiles/uv.lock"
 MALFORMED_FIXTURE = "data/fixtures/lockfiles/malformed.txt"
 
 
@@ -565,3 +568,126 @@ class TestComposerDetection:
 
         assert [(d["package"], d["version"]) for d in deps] == [("acme/ok", "1.2.3")]
         assert skipped == ["`acme/local`: local path package, not a Packagist release"]
+
+
+class TestUvReader:
+    def test_fixture_pins_two_registry_packages_and_skips_the_rest(self):
+        deps, skipped, fmt = read_lockfile(UV_FIXTURE)
+        assert fmt == "uv"
+        assert [(d["package"], d["version"]) for d in deps] == [
+            ("celery", "5.4.0"),
+            ("django", "4.2"),
+        ]
+        assert all(d["ecosystem"] == "PyPI" and d["kind"] == "package" for d in deps)
+        assert len(skipped) == 4
+        for label in ("example-app", "forked-lib", "local-helper"):
+            assert any(f"`{label}`" in s and "not a registry pin" in s for s in skipped), label
+        assert any("`requests`" in s and "no pinned version" in s for s in skipped)
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            {"editable": "."},
+            {"virtual": "."},
+            {"path": "dist/pkg-1.0.whl"},
+            {"directory": "../pkg"},
+            {"git": "https://example.com/pkg.git"},
+            {"url": "https://example.com/pkg-1.0.tar.gz"},
+            None,
+            "registry",
+        ],
+    )
+    def test_non_registry_source_is_a_guess_so_skipped(self, source):
+        entry = {"name": "pkg", "version": "1.0"}
+        if source is not None:
+            entry["source"] = source
+        doc = {"version": 1, "requires-python": ">=3.11", "package": [entry]}
+        deps, skipped = load_uv_lock_doc(doc)
+        assert deps == []
+        assert len(skipped) == 1 and "not a registry pin" in skipped[0]
+
+    def test_entry_without_name_is_skipped(self):
+        doc = {
+            "version": 1,
+            "requires-python": ">=3.11",
+            "package": [{"version": "1.0", "source": {"registry": "https://pypi.org/simple"}}, "x"],
+        }
+        deps, skipped = load_uv_lock_doc(doc)
+        assert deps == []
+        assert skipped == ["package #0: no name", "package #1: not a mapping"]
+
+    def test_zero_package_lock_is_valid_not_an_error(self):
+        assert load_uv_lock_doc({"version": 1, "requires-python": ">=3.11"}) == ([], [])
+
+    def test_missing_requires_python_is_refused(self):
+        with pytest.raises(ValueError, match="requires-python"):
+            load_uv_lock_doc({"version": 1, "package": []})
+
+    def test_package_must_be_a_list(self):
+        with pytest.raises(ValueError, match="list of tables"):
+            load_uv_lock_doc({"version": 1, "requires-python": ">=3.11", "package": {}})
+
+    def test_cargo_lock_is_still_read_as_cargo(self):
+        _, _, fmt = read_lockfile(CARGO_FIXTURE)
+        assert fmt == "cargo"
+
+    def test_truncated_uv_lock_is_refused_with_clean_error(self, tmp_path):
+        text = open(UV_FIXTURE, encoding="utf-8").read()
+        cut = tmp_path / "uv.lock"
+        cut.write_text(text[: text.index("hash =") + 12], encoding="utf-8")
+        with pytest.raises(ValueError, match="neither npm JSON nor valid TOML"):
+            read_lockfile(str(cut))
+
+    def test_digests_are_lowercase_sha256_for_registry_packages_only(self):
+        digests = lockfile_digests(UV_FIXTURE)
+        assert set(digests) == {("PyPI", "celery", "5.4.0"), ("PyPI", "django", "4.2")}
+        assert len(digests[("PyPI", "celery", "5.4.0")]["sha256"]) == 2
+        assert digests[("PyPI", "django", "4.2")] == {"sha256": ["0" * 64]}
+
+    @pytest.mark.parametrize(
+        "index", ["https://pypi.internal.example/simple", "https://mirror.example/pypi/simple"]
+    )
+    def test_a_package_from_another_index_is_skipped_with_no_digests(self, index, tmp_path):
+        """Its name on pypi.org may be another project: no lookup, no digest compare."""
+        lock = tmp_path / "uv.lock"
+        lock.write_text(
+            'version = 1\nrequires-python = ">=3.11"\n\n'
+            '[[package]]\nname = "acme-utils"\nversion = "1.0.0"\n'
+            f'source = {{ registry = "{index}" }}\n'
+            'sdist = { url = "https://x/acme-utils-1.0.0.tar.gz", hash = "sha256:'
+            + "a" * 64
+            + '" }\n',
+            encoding="utf-8",
+        )
+        deps, skipped, fmt = read_lockfile(str(lock))
+        assert fmt == "uv" and deps == []
+        assert skipped == [
+            f"`acme-utils`: registry `{index}` is not PyPI - identity would be a guess"
+        ]
+        assert lockfile_digests(str(lock)) == {}
+
+    def test_the_pypi_index_with_a_trailing_slash_is_pypi(self):
+        doc = {
+            "version": 1,
+            "requires-python": ">=3.11",
+            "package": [
+                {
+                    "name": "pkg",
+                    "version": "1.0",
+                    "source": {"registry": "https://pypi.org/simple/"},
+                }
+            ],
+        }
+        deps, skipped = load_uv_lock_doc(doc)
+        assert [(d["package"], d["version"]) for d in deps] == [("pkg", "1.0")] and skipped == []
+
+    def test_a_uv_lock_without_requires_python_is_still_uv_not_cargo(self, tmp_path):
+        lock = tmp_path / "uv.lock"
+        lock.write_text(
+            'version = 1\n\n[[package]]\nname = "requests"\nversion = "2.32.0"\n'
+            'source = { registry = "https://pypi.org/simple" }\n',
+            encoding="utf-8",
+        )
+        deps, skipped, fmt = read_lockfile(str(lock))
+        assert fmt == "uv"
+        assert [(d["package"], d["ecosystem"]) for d in deps] == [("requests", "PyPI")]
