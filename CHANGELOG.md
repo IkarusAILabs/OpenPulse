@@ -8,6 +8,10 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 - **`uv.lock` is read (part of #386; #393, thanks @iannini25).** uv's lockfile joins `package-lock.json`, `poetry.lock` and `Cargo.lock`: each package pinned from PyPI becomes a checkable dependency, with its sdist and wheel sha256 digests for the gate's digest check. The project itself (`editable`, `virtual`), `path`, `directory`, `git` and `url` sources, and packages from any index other than `https://pypi.org/simple` (a company index or a mirror, whose names on pypi.org may be other projects) are skipped, each with its reason. A uv.lock is recognised by its `requires-python` or its table-valued `source`, so it is never read as a Cargo.lock. A repository whose only lockfile is `uv.lock` now inspects COMPLETE, and the pre-commit hook gates `uv.lock`.
 
+### Fixed
+
+- **History keys work on Windows runners whatever their first character.** Git Bash, the `bash` shell on GitHub's Windows runners, rewrites an environment value that starts with `/` into a Windows path before a program sees it. A standard-base64 key starts with `/` about once in 64, so such a key failed with "history key is not base64" (it failed `main`'s CI once). `openpulse history-key generate` now prints URL-safe base64 (no `/` or `+`), and the Action sets `MSYS2_ENV_CONV_EXCL` for the key variables, so keys already stored as secrets keep working too. Existing keys need no change: both alphabets are accepted, and the key id is the same.
+
 ## 0.24.1 — 2026-12-09
 
 A patch for the experimental agent attribution interface (v0.24.0), found by its first end-to-end run with SafeAI's exporter. No verdict, exit code, schema or evidence-contract change; no upgrade notes.
