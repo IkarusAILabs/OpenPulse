@@ -17,7 +17,8 @@ Target venue: *Empirical Software Engineering* (research article).
 | `RATING_GUIDE.md` | The human rating tasks of the validation (§6), written before any rating |
 | `collect.py` | Collector: frame, sample and measures. Standard library only |
 | `analysis.py` | The pre-specified analysis; writes `RESULTS.md` for a run |
-| `test_collect.py` | Tests for the repository-URL rule. Outside the repository's `tests/`, so CI doesn't run them: `python -m pytest papers/prevalence/test_collect.py` |
+| `rating.py` | Rating kit for §6: picks the items (`data/rating/items.jsonl`), snapshots the text each item shows into one page per task, checks filled sheets and reports Cohen's κ. Standard library only |
+| `test_collect.py`, `test_rating.py` | Tests for the repository-URL rule and the rating kit. Outside the repository's `tests/`, so CI doesn't run them: `python -m pytest papers/prevalence/` |
 | `paper/main.tex` | Manuscript draft. Numbers come from `paper/results.tex`; what is still missing is a red `[RESULT: …]` placeholder |
 | `paper/tables.py` | Writes `paper/results.tex` (tables and named values) from a run, with the definitions of `analysis.py` |
 | `data/pilot-v1/`, `data/pilot-v2/` | Instrument pilots (top 100 per ecosystem). **Not results**: they were used only to fix the measures (see below) |
@@ -30,7 +31,7 @@ Target venue: *Empirical Software Engineering* (research article).
 | Instrument pilot | done: v1 found two gaps in the repository-URL rule (PyPI keys, Go vanity paths); v2 confirmed the fix |
 | Protocol frozen | done: `data/FREEZE.md` (tag `prevalence-freeze-2026-10-31`) |
 | Main collection | done 2026-10-31: `data/main/` (6,000 packages, `RESULTS.md`); `raw.jsonl.gz` (615 MB) goes to Zenodo |
-| Ratings (§6) | not started; needs at least one rater who is not the author |
+| Ratings (§6) | items fixed (`data/rating/items.jsonl`: Task A 208, Task B 97 matched + 100 unmatched); packets built; rating not started. Needs at least one rater who is not the author |
 | Paper results | done from the frozen run via `paper/tables.py` → `paper/results.tex` (checked in CI); validation ratings and Discussion still open |
 
 ## Running
@@ -48,6 +49,24 @@ python analysis.py data/main/measures.jsonl > data/main/RESULTS.md
 
 `measure` resumes where it stopped: it skips packages already in
 `measures.jsonl`.
+
+### Ratings
+
+```bash
+python rating.py items   --run data/main --out data/rating   # seed from FREEZE.md
+python rating.py packets --out data/rating                   # resumes, like measure
+python rating.py check   sheet-A.csv                         # a filled sheet
+python rating.py kappa   sheet-A-first.csv sheet-A-second.csv
+```
+
+`packets` writes `packets-A.html` and `packets-B.html` (what a rater reads),
+blank `sheet-A.csv` and `sheet-B.csv` (what a rater fills in) and the
+snapshot behind them. Each rater gets the two pages and the two blank
+sheets, and nothing else: no rank, no dependent count, no other rater's
+sheet. Every rater reads the same snapshot, so agreement doesn't depend on
+when each rated; archived repositories are read-only, so their README is
+the one measured. The snapshot quotes third-party READMEs and advisories,
+so it is archived on Zenodo with the ratings rather than kept in git.
 
 ## Data
 
