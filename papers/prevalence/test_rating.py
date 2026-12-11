@@ -64,7 +64,7 @@ def test_practice_items_are_drawn_last_and_outside_both_tasks():
     with_practice = select_items(MEASURES)
     without = select_items(MEASURES, practice=0)
     counted = [i for i in with_practice if not i.get("practice")]
-    assert counted == without
+    assert _without_subsample(counted) == _without_subsample(without)
     practice = [i for i in with_practice if i.get("practice")]
     assert [i["item"][2:] for i in practice if i["task"] == "B"] == [f"P{n}" for n in range(1, 6)]
     taken = {i["package"] for i in counted}
@@ -72,6 +72,22 @@ def test_practice_items_are_drawn_last_and_outside_both_tasks():
     # Task A practice: archived Tail repositories that Task B didn't take.
     spare_a = {f"pkg{i}" for i in range(60, 64)} - taken
     assert {i["package"] for i in practice if i["task"] == "A"} == spare_a
+
+
+def test_subsample_is_forty_percent_of_each_task_and_arm_and_changes_nothing_else():
+    items = select_items(MEASURES)
+    counted = [i for i in items if not i.get("practice")]
+    for task, matched in (("A", None), ("B", True), ("B", False)):
+        group = [i for i in counted if i["task"] == task and i.get("matched") == matched]
+        assert sum(i["subsample"] for i in group) == round(0.4 * len(group))
+    assert not any("subsample" in i for i in items if i.get("practice"))
+    # Drawn last: the items and their order are those of a draw without it.
+    assert _without_subsample(items) == _without_subsample(select_items(MEASURES, subsample=0))
+    assert select_items(MEASURES) == items  # reproducible
+
+
+def _without_subsample(items):
+    return [{k: v for k, v in i.items() if k != "subsample"} for i in items]
 
 
 def test_items_carry_no_rank_or_dependent_counts():

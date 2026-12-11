@@ -31,7 +31,7 @@ Target venue: *Empirical Software Engineering* (research article).
 | Instrument pilot | done: v1 found two gaps in the repository-URL rule (PyPI keys, Go vanity paths); v2 confirmed the fix |
 | Protocol frozen | done: `data/FREEZE.md` (tag `prevalence-freeze-2026-10-31`) |
 | Main collection | done 2026-10-31: `data/main/` (6,000 packages, `RESULTS.md`); `raw.jsonl.gz` (615 MB) goes to Zenodo |
-| Ratings (§6) | items fixed (`data/rating/items.jsonl`: Task A 208, Task B 97 matched + 100 unmatched); packets built; rating not started. Needs at least one rater who is not the author |
+| Ratings (§6) | items fixed (`data/rating/items.jsonl`: Task A 208, Task B 97 matched + 100 unmatched; a 40% subsample for an independent rater, amendment 1); packets built; rating not started. Needs at least one rater who is not the author |
 | Paper results | done from the frozen run via `paper/tables.py` → `paper/results.tex` (checked in CI); validation ratings and Discussion still open |
 
 ## Running
@@ -61,7 +61,9 @@ python rating.py kappa   sheet-A-first.csv sheet-A-second.csv
 
 `packets` writes `packets-A.html` and `packets-B.html` (what a rater reads),
 blank `sheet-A.csv` and `sheet-B.csv` (what a rater fills in) and the
-snapshot behind them. Each rater gets the two pages and the two blank
+snapshot behind them, plus `-subsample` versions holding only the 40%
+subsample (PROTOCOL.md, amendment 1) and `-practice` versions with five
+uncounted practice items each. Each rater gets the two pages and the two blank
 sheets, and nothing else: no rank, no dependent count, no other rater's
 sheet. Every rater reads the same snapshot, so agreement doesn't depend on
 when each rated; archived repositories are read-only, so their README is

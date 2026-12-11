@@ -44,6 +44,9 @@ PER_ARM = 100
 README_LIMIT = 40_000
 #: Practice items per task: shown first, never counted (README.md, "Ratings").
 PRACTICE = 5
+#: PROTOCOL.md amendment 1: share of each task (and, in Task B, of each
+#: arm) that an independent rater may rate instead of every item.
+SUBSAMPLE = 0.4
 #: An unmatched package shows at most this many of its OSV records.
 OSV_LIMIT = 20
 
@@ -59,7 +62,7 @@ SHEET_FIELDS = ("item", "ecosystem", "package", "answer", "evidence", "rater", "
 # --- items -----------------------------------------------------------------
 
 
-def select_items(measures, seed=SEED, per_arm=PER_ARM, practice=PRACTICE):
+def select_items(measures, seed=SEED, per_arm=PER_ARM, practice=PRACTICE, subsample=SUBSAMPLE):
     """Items for both tasks, in a random order, without rank or counts."""
     rng = random.Random(seed)  # noqa: S311 - seeded, reproducible sampling; not a secret
     archived = [r for r in measures if r["stratum"] == "top" and r.get("archived")]
@@ -122,6 +125,17 @@ def select_items(measures, seed=SEED, per_arm=PER_ARM, practice=PRACTICE):
                 )
             items.append(item)
             chosen.add((r["ecosystem"], r["name"]))
+    # PROTOCOL.md amendment 1: a random 40% of each task, and of each arm
+    # of Task B, drawn last, so every earlier draw is unchanged.
+    counted = [i for i in items if not i.get("practice")]
+    groups = {}
+    for item in counted:
+        groups.setdefault((item["task"], item.get("matched")), []).append(item)
+    picked = set()
+    for _key, group in sorted(groups.items(), key=lambda kv: str(kv[0])):
+        picked |= {i["item"] for i in rng.sample(group, round(subsample * len(group)))}
+    for item in counted:
+        item["subsample"] = item["item"] in picked
     return items
 
 
@@ -322,15 +336,21 @@ def cmd_packets(args):
                     print(f"{i}/{len(items)}", file=sys.stderr)
     finally:
         http.close()
-    packets = [done[i["item"]] for i in items]
+    # The subsample flag comes from the current items, not the stored text.
+    packets = [{**done[i["item"]], "subsample": i.get("subsample", False)} for i in items]
     # Rewrite the snapshot in item order: one line per item, none torn.
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.writelines(json.dumps(p) + "\n" for p in packets)
-    for task, practice in ((t, p) for t in ANSWERS for p in (False, True)):
-        chosen = [p for p in packets if p["task"] == task and p.get("practice", False) == practice]
-        name = f"{task}-practice" if practice else task
+    sets = (
+        ("", "items", lambda p: not p.get("practice")),
+        ("-subsample", "items, the 40% subsample", lambda p: p.get("subsample")),
+        ("-practice", "practice items, not counted", lambda p: p.get("practice")),
+    )
+    for task, (suffix, kind, wanted) in ((t, s) for t in ANSWERS for s in sets):
+        chosen = [p for p in packets if p["task"] == task and wanted(p)]
+        name = task + suffix
         with open(os.path.join(args.out, f"packets-{name}.html"), "w", encoding="utf-8") as fh:
-            fh.write(render(task, chosen, guide_section(task), practice))
+            fh.write(render(task, name, kind, chosen, guide_section(task)))
         with open(
             os.path.join(args.out, f"sheet-{name}.csv"), "w", encoding="utf-8", newline=""
         ) as fh:
@@ -450,9 +470,7 @@ th,td{border:1px solid #ccc;padding:.2rem .5rem;text-align:left;vertical-align:t
 """
 
 
-def render(task, packets, guide, practice=False):
-    name = f"{task}-practice" if practice else task
-    kind = "practice items, not counted" if practice else "items"
+def render(task, name, kind, packets, guide):
     nav = "".join(f'<a href="#{esc(p["item"])}">{esc(p["item"])}</a>' for p in packets)
     return (
         "<!DOCTYPE html><html><head><meta charset='utf-8'>"
