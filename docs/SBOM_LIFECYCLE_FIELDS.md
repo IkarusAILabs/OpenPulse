@@ -14,15 +14,18 @@ OpenPulse already produces these support and lifecycle facts from cited evidence
 | End of life (`EOL`) | `core/schema/enums.py` `EventType.EOL`; `reports/lifecycle.py` `STATUS_EOL` | A release line is or becomes end of life, with a date when published |
 | End of support (`EOS`, `SUPPORT-ENDED`, `SUPPORT_CHANGE`) | `EventType.EOS` / `EventType.SUPPORT_CHANGE`; `reports/lifecycle.py` `STATUS_SUPPORT_ENDED` | The supplier stops or changes support for a release line |
 | Upcoming end of life or support end | `reports/lifecycle.py` `STATUS_UPCOMING` | Same facts, with a future effective date |
-| Supported | `core/agent_tools.py` `_cycle_status` returns `supported` only when the source says `eol: false` (or the date is in the future) | A source-declared supported state, not an inference from silence |
+| Supported | `core/agent_tools.py` `_cycle_status` returns `supported` when the source says `eol: false` or the EOL date is in the future; it reads only `eol` today. `reports/lifecycle.py` reads both `eol` and `support` | A source-declared supported state, not an inference from silence; it holds only while neither the support end nor the EOL date has passed |
 | Deprecated | `EventType.DEPRECATION` | The package or release line is deprecated; this is not necessarily an end of support |
 | Archived | `EventType.PROJECT_ARCHIVED`; `core/observations/repository.py` | The upstream repository is archived; project activity, not a supplier support statement |
-| Not established (`UNKNOWN`, `NO-DATA`) | `STATUS_NO_DATA`; `core/freshness.py` `UNKNOWN`; `docs/EVIDENCE_CONTRACT.md` `unknowns` | No evidence establishes a lifecycle state |
+| Not established (`NO-DATA`) | `STATUS_NO_DATA`; `docs/EVIDENCE_CONTRACT.md` `unknowns` | No evidence establishes a lifecycle state |
+| End reached, date not published | `reports/lifecycle.py` records a dateless `eol: true` as EOL with `date: None`; `core/freshness.py` calls the same record `UNKNOWN` because it has no effective date | The source says the line is EOL or out of support, but no date is published: a known end with an unknown date, not an absent state |
 
-Two cautions follow from the code:
+Four cautions follow from the code:
 
 - A vulnerability or applicability verdict's `verdict_meaning.maintenance_or_support` is always `not_evaluated` in the evidence contract (`core/verdict_meaning.py`). The support facts above come from the lifecycle surface (endoflife.date collection, `reports/lifecycle.py`, `dependency_status` and `project_lifecycle`), not from a vulnerability relationship. Mapping them into an SBOM must not turn a `RELATED`/`NOT_AFFECTED` verdict into a support claim.
 - `reports/lifecycle.py` `STATUS_OK` means "lifecycle data present, nothing actionable", not "supported forever". It must not be mapped to a positive support level unless the source explicitly declares the line supported. Otherwise an empty horizon would read as a promise.
+- **"Supported" needs both dates in the future.** `_cycle_status` reads only `eol`, so a cycle with `support: 2026-06-30` and `eol: 2027-12-31` reads `supported` on 2026-12-12, while `reports/lifecycle.py` classes the same cycle as SUPPORT-ENDED. For the mapping below, a line is supported only when the source declares support and neither the support end date nor the EOL date has passed; a passed support date means limited support or end of support, and the later EOL date is never copied into a support-end field.
+- **endoflife.date boolean `support` is not symmetric with `eol`.** In the v0 JSON the collector reads (`https://endoflife.date/api/{product}.json`), `eol: true` means the line is EOL and `eol: false` means it is not. For `support`, `true` means active support is still ongoing: endoflife.date renamed the field to `eoas` (end of active support), and its v0 compatibility generator emits `support = eoas` for a date and `support = !eoas` for a boolean (`_plugins/generate-api-v0.rb`, checked 2026-12-12). A date is the support end date and `support: false` means support ended with no date. `reports/lifecycle.py` currently treats `support: true` as ended, which misclassifies ongoing-support cycles as SUPPORT-ENDED; that defect should be corrected before its facts are mapped into an SBOM.
 
 ## 1. CycloneDX 1.6 and later
 
@@ -113,24 +116,30 @@ Columns are the OpenPulse fact and the fields to write in each format. `-` means
 
 | OpenPulse fact | CycloneDX 1.6+ | SPDX 3.0 | SPDX 2.3 |
 |---|---|---|---|
-| Source declares the line supported; support end date known | `cdx:lifecycle:milestone:endOfSupport` = date | `supportLevel`: `support` (or `limitedSupport`); `validUntilTime` = date | `validUntilDate` = date |
+| Source declares the line supported; support end date known and in the future | `cdx:lifecycle:milestone:endOfSupport` = support end date | `supportLevel`: `support` (or `limitedSupport`); `validUntilTime` = support end date | `validUntilDate` = support end date |
 | Source declares the line supported; no end date | `-` (CycloneDX has no bare "supported" milestone) | `supportLevel`: `support`; `-` for `validUntilTime` | `-` |
-| End of support (effective or past) | `cdx:lifecycle:milestone:endOfSupport` = date | `supportLevel`: `endOfSupport`; `validUntilTime` = date | `validUntilDate` = date |
-| End of life (effective or past) | `cdx:lifecycle:milestone:endOfLife` = date; add `endOfSupport` only when that is what the event actually establishes | `supportLevel`: `endOfSupport` (the vocabulary equates the two); `validUntilTime` = date | `validUntilDate` = date |
-| Upcoming end of life or support end | Same as above with the future date | Same as above with the future date | `validUntilDate` = future date |
+| End of support (effective or past) | `cdx:lifecycle:milestone:endOfSupport` = support end date | `supportLevel`: `endOfSupport`; `validUntilTime` = support end date | `validUntilDate` = support end date |
+| End of life (effective or past) | `cdx:lifecycle:milestone:endOfSupport` = EOL date (for an OSS release line EOL means no further fixes); `cdx:lifecycle:milestone:endOfLife` = EOL date optional | `supportLevel`: `endOfSupport` (the vocabulary equates the two); `validUntilTime` = EOL date | `validUntilDate` = EOL date |
+| EOL or support ended, date not published | `-`; annotation only (a milestone needs a date) | `supportLevel`: `endOfSupport`; `-` for `validUntilTime` | `-`; annotation only |
+| Upcoming end of support | `cdx:lifecycle:milestone:endOfSupport` = future date | `supportLevel`: `support` (or `limitedSupport`); `validUntilTime` = future date | `validUntilDate` = future date |
+| Upcoming end of life | `cdx:lifecycle:milestone:endOfSupport` = future EOL date; `endOfLife` optional | `supportLevel`: `support` (or `limitedSupport`); `validUntilTime` = future date | `validUntilDate` = future date |
 | Deprecated | `-` for lifecycle milestones; do not use `endOfSupport` or `endOfLife` | Do not force a support level; record the fact as an annotation | `-` |
 | Archived | `-` for lifecycle milestones; repository activity is not a supplier support statement | Do not force a support level; record the fact as an annotation | `-` |
-| No support end date established | `-` | `supportLevel`: `noAssertion`; `-` for `validUntilTime` | `-` |
-| `UNKNOWN` / `NO-DATA` / not established | `-` | `supportLevel`: `noAssertion`; `-` for `validUntilTime` | `-` |
+| No support state established | `-` | `supportLevel`: `noAssertion`; `-` for `validUntilTime` | `-` |
+| `NO-DATA` / not established | `-` | `supportLevel`: `noAssertion`; `-` for `validUntilTime` | `-` |
 
-Two rules keep the table honest:
+Four rules keep the table honest:
 
 - **Deprecated and archived are not support levels.** They are real facts OpenPulse reports, but neither a deprecated package nor an archived repository is necessarily out of support, and saying so in an SBOM would overstate the evidence. Keep them in the annotation, not in `supportLevel` or a lifecycle milestone.
-- **"Supported" needs a source that says so.** If the only basis is the absence of an EOL event, the answer is unknown, not `support`. `core/agent_tools.py` already follows this: it returns `supported` only for `eol: false` or a future date.
+- **"Supported" needs a source that says so, and both dates in the future.** If the only basis is the absence of an EOL event, the answer is unknown, not `support`. A passed support date means end of support (or `limitedSupport` when the source still promises some support), even when the EOL date is in the future; the EOL date is never written as the support end date. `core/agent_tools.py` `_cycle_status` currently checks only `eol`, so it must be extended before it feeds this mapping.
+- **For OSS release lines, EOL is end of support.** endoflife.date records when a release line stops receiving fixes, not when a manufacturer stops selling. That is the taxonomy's `endOfSupport`; `endOfLife` (the manufacturer stops selling) may be written alongside but is not the primary milestone. Dependency-Track reads component properties generically and has no native EOL/EOS state (section 1), so the milestone name is what a consumer sees. When both a support end date and an EOL date are published, the earlier support end date fills `endOfSupport` and `validUntilTime`; the EOL date goes only in `endOfLife` (CycloneDX) or the annotation.
+- **An explicit declaration outranks `noAssertion`.** The `support` row applies when the source declares support. `noAssertion` is only for a line where no support state is established; a supported line with no end date is not also "no support end date established".
 
 ## 4. The `UNKNOWN` rule
 
 The invariant is the one OpenPulse already states elsewhere: unknown is never clean, and absence of a support declaration is never a support declaration (`README.md`, `docs/INSUFFICIENT_EVIDENCE.md`).
+
+`core/freshness.py` `UNKNOWN` is a statement about the effective date, not about the lifecycle state: a dateless `eol: true` is UNKNOWN for freshness yet is a known end of life (`reports/lifecycle.py` records it with `date: None`). It maps like the "date not published" row above: SPDX 3.0 can say `endOfSupport` without `validUntilTime`, while CycloneDX and SPDX 2.3 can only annotate, because their lifecycle fields are dates.
 
 Per format:
 
@@ -142,9 +151,11 @@ This puts a request on consumers as well as producers: missing CycloneDX lifecyc
 
 ## 5. How evidence is referenced
 
-An SBOM field carries a value, not the case for the value. OpenPulse's evidence is the evidence contract (`docs/EVIDENCE_CONTRACT.md`): a versioned JSON document with a canonical content hash, cited sources, and explicit unknowns. The mapping should keep the SBOM value typed and point back to the contract rather than stuffing provenance into the value.
+An SBOM field carries a value, not the case for the value. For vulnerability facts, OpenPulse's evidence is the evidence contract (`docs/EVIDENCE_CONTRACT.md`): a versioned JSON document with a canonical content hash, cited sources, and explicit unknowns. The mapping should keep the SBOM value typed and point back to the source rather than stuffing provenance into the value.
 
-What to reference, from the contract:
+Lifecycle facts are not in a contract today. Contracts are built per event or verdict, and the lifecycle surface this note draws on (`reports/lifecycle.py`, `project_lifecycle`, `dependency_status` cycles) emits none; a supported line has no event at all. Every contract also sets `verdict_meaning.maintenance_or_support` to `not_evaluated` (`core/verdict_meaning.py`), so citing a vulnerability verdict contract for a support value would misrepresent it as evaluated. Until a lifecycle evidence record exists (an additive contract minor or a separate lifecycle export), cite the endoflife.date product URL and the fetch time from the collector or lookup status directly, together with the cycle value and date. That record is a prerequisite for `annotate-sbom` if the citation rule below is to name a contract hash.
+
+What to reference, from the contract once lifecycle facts are carried by one:
 
 | Contract field | Use |
 |---|---|
@@ -164,7 +175,9 @@ Where to put the reference in each format:
 
 A consumer that needs to justify a value recomputes or resolves the contract hash. If the contract is not available, the SBOM value is unproven and should be treated as such.
 
-The same pattern generalizes: an SBOM annotation should name `provenance.content_hash`, the source URL from `evidence_refs`, and the date, and should not restate a legal conclusion.
+For lifecycle facts today, substitute the endoflife.date product URL (for example `https://endoflife.date/python`) and the fetch time for the contract URL and hash, and keep the annotation short: source, cycle, value and date. Do not imply that a contract hash exists.
+
+The same pattern generalizes: an SBOM annotation should name the content hash when one exists (otherwise the source URL and fetch time) and the date, and should not restate a legal conclusion.
 
 ## 6. Where it goes in OpenPulse
 
@@ -177,9 +190,9 @@ Design constraints for either surface:
 
 - No compliance claim and no "certified" wording in output.
 - Unknown stays unknown by the rule in section 4; never add `support` because no EOL event was seen.
-- Every written value cites the contract hash, source and date, as in section 5.
+- Every written value cites its source and date, and the contract hash once a lifecycle evidence record exists, as in section 5.
 - Deterministic ordering and idempotent re-runs, so output can be diffed and hashed.
-- State the contract's date and let the consumer apply its own freshness bound.
+- State the source's date and fetch time, and let the consumer apply its own freshness bound.
 - Do not change any verdict, contract version, default or exit code. If a new contract field is ever needed, it is an additive contract minor raised separately.
 
 ## Open questions for review
@@ -189,6 +202,8 @@ Design constraints for either surface:
 - For CycloneDX, should the contract reference live on each component, once at BOM level, or both?
 - Is a positive `support` with no end date worth emitting (SPDX only), or should OpenPulse require a date before it writes any support level?
 - Lifecycle dates change. An annotated SBOM is a snapshot; how prominently should the output say that the values can go stale, given the time-series concern the Dependency-Track maintainers raise?
+- Should lifecycle facts get an additive contract minor (a lifecycle evidence record) or a separate lifecycle export, and is that record a prerequisite for `annotate-sbom` or only for the contract-hash citation?
+- Should `reports/lifecycle.py` (boolean `support`) and `_cycle_status` (ignores `support`) be corrected in a separate PR before any SBOM mapping is implemented?
 
 ## Non-goals
 
@@ -215,9 +230,13 @@ All URLs checked 2026-12-12.
 - Dependency-Track issue #3108, end of life / end of support: <https://github.com/DependencyTrack/dependency-track/issues/3108>
 - Dependency-Track issue #4170, component properties dropped on import (reported in issue #3108 comments): <https://github.com/DependencyTrack/dependency-track/issues/4170>
 - SPDX tools listing (reader support claims are vendor-provided, not verified here): <https://spdx.dev/use/spdx-tools/>
+- endoflife.date API (v0, the endpoint the collector reads): <https://endoflife.date/docs/api/>
+- endoflife.date v0 API generator, `support` kept backward compatible as `!eoas` for booleans: <https://github.com/endoflife-date/endoflife.date/blob/master/_plugins/generate-api-v0.rb>
+- endoflife.date v1 API schema, `isEoas` = "whether the active support phase is over": <https://endoflife.date/docs/api/v1/openapi.yml>
 
 Local references:
 
 - `docs/EVIDENCE_CONTRACT.md`, `docs/INSUFFICIENT_EVIDENCE.md`
-- `core/schema/enums.py`, `core/agent_tools.py`, `core/verdict_meaning.py`, `core/sbom_reader.py`
+- `core/schema/enums.py`, `core/agent_tools.py`, `core/freshness.py`, `core/verdict_meaning.py`, `core/sbom_reader.py`
+- `collectors/endoflife/collector.py`
 - `reports/lifecycle.py`
