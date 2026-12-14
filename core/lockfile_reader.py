@@ -1,7 +1,7 @@
 """Lockfile readers - pinned entries become checkable dependencies.
 
-Three formats, one discipline: package-lock.json (npm v1/v2/v3),
-poetry.lock, uv.lock, and Cargo.lock all normalize into the same dep shapes
+Supported lockfiles, including package-lock.json, pnpm-lock.yaml,
+poetry.lock, uv.lock, and Cargo.lock, normalize into the same dep shapes
 the watchlist and SBOM paths use (`{kind: package, package,
 ecosystem, version}`) and feed `core.risk.check.check_dependency`
 without touching matching semantics. A pinned version is REQUIRED:
@@ -22,7 +22,10 @@ clean error instead of pulling a parser in.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
+
+import yaml
 
 from core import sbom_reader
 from core.bounded_io import loads_json, read_bytes
@@ -470,14 +473,91 @@ def _toml_module() -> Any:
     return tomllib
 
 
+_PNPM_MARKER = re.compile(r"(?m)^lockfileVersion\s*:")
+_PNPM_PACKAGE = re.compile(
+    r"(?P<name>(?:@[a-z0-9._~-]+/)?[a-z0-9._~-]+)"
+    r"@(?P<version>[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?)"
+)
+_PNPM_GROUPS = ("dependencies", "devDependencies", "optionalDependencies")
+_PNPM_LOCAL_REF = ("link:", "workspace:")
+
+
+def _parse_pnpm_yaml(text: str) -> dict[str, Any] | None:
+    if not _PNPM_MARKER.search(text):
+        return None
+    try:
+        doc = yaml.safe_load(text)
+    except (yaml.YAMLError, RecursionError) as error:
+        raise ValueError(f"invalid pnpm lockfile YAML: {error}") from None
+    if not isinstance(doc, dict) or str(doc.get("lockfileVersion")) not in {"6.0", "9.0"}:
+        raise ValueError("pnpm lockfile must declare a supported lockfileVersion (6.0 or 9.0)")
+    if not any(key in doc for key in ("packages", "importers", "settings", *_PNPM_GROUPS)):
+        raise ValueError("pnpm lockfile is missing its dependency or settings mappings")
+    return doc
+
+
+def _pnpm_workspace_skips(doc: dict[str, Any]) -> list[str]:
+    importers = doc.get("importers", {".": doc})
+    if not isinstance(importers, dict):
+        raise ValueError("pnpm lockfile `importers` must be a mapping")
+    skipped = []
+    for importer, entry in importers.items():
+        if not isinstance(entry, dict):
+            raise ValueError(f"pnpm lockfile importer `{importer}` must be a mapping")
+        for group in _PNPM_GROUPS:
+            requirements = entry.get(group, {})
+            if not isinstance(requirements, dict):
+                raise ValueError(f"pnpm lockfile importer `{importer}` `{group}` needs a mapping")
+            for package, reference in requirements.items():
+                version = reference.get("version") if isinstance(reference, dict) else reference
+                if isinstance(version, str) and version.startswith(_PNPM_LOCAL_REF):
+                    skipped.append(f"`{importer}:{package}`: workspace link has no npm identity")
+    return skipped
+
+
+def _pnpm_pins(doc: dict[str, Any]) -> tuple[LockedDigests, list[str]]:
+    packages = doc.get("packages", {})
+    if not isinstance(packages, dict):
+        raise ValueError("pnpm lockfile `packages` must be a mapping")
+    pins: LockedDigests = {}
+    skipped = _pnpm_workspace_skips(doc)
+    for key, entry in packages.items():
+        if not isinstance(key, str) or not isinstance(entry, dict):
+            skipped.append(f"`{key}`: package entry requires a string key and a mapping")
+            continue
+        # Version 6 prefixes registry keys with "/" and appends peer bindings in parentheses.
+        package_key = key.removeprefix("/") if str(doc["lockfileVersion"]) == "6.0" else key
+        match = _PNPM_PACKAGE.fullmatch(package_key.split("(", 1)[0])
+        if match is None:
+            skipped.append(f"`{key}`: no pinned npm package identity (link, file, git or URL)")
+            continue
+        resolution = entry.get("resolution")
+        if not isinstance(resolution, dict):
+            skipped.append(f"`{key}`: missing or invalid resolution")
+            continue
+        tarball = resolution.get("tarball")
+        if (
+            any(k in resolution for k in ("type", "repo", "commit", "directory"))
+            or tarball is not None
+            and (not isinstance(tarball, str) or not tarball.startswith("https://registry.npmjs.org/"))
+        ):
+            skipped.append(f"`{key}`: resolution is not from the public npm registry")
+            continue
+        record = pins.setdefault(("npm", match["name"], match["version"]), {"integrity": []})
+        integrity = resolution.get("integrity")
+        if isinstance(integrity, str):
+            record["integrity"].extend(integrity.split())
+    return pins, skipped
+
+
 def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
     """One lockfile from disk -> (dependencies, skipped, format).
 
     Format is detected from unambiguous structural markers, never
     from the filename: JSON with an integer `lockfileVersion` is npm;
     TOML with `metadata.lock-version` is poetry; TOML with an integer root
-    `version` is Cargo. Anything else is refused with a clean error
-    naming what was tried. Both branches share the SBOM-sized cap.
+    `version` is Cargo. YAML with pnpm's lock version and package or importer
+    structure is pnpm. All formats share the SBOM-sized cap.
     """
     data = read_bytes(path, MAX_LOCKFILE_BYTES, "lockfile")
     try:
@@ -495,11 +575,16 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
             "valid JSON but no integer `lockfileVersion`, composer `content-hash` with a "
             "`packages` list, or NuGet `dependencies` mapping - not a recognised lockfile"
         )
-    tomllib = _toml_module()
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as e:
         raise ValueError(f"lockfile is not UTF-8 text: {e}") from None
+    pnpm_doc = _parse_pnpm_yaml(text)
+    if pnpm_doc is not None:
+        pins, skipped = _pnpm_pins(pnpm_doc)
+        deps = [_pinned_dep(package, ecosystem, version) for ecosystem, package, version in pins]
+        return deps, skipped, "pnpm"
+    tomllib = _toml_module()
     try:
         toml_doc = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
@@ -549,7 +634,16 @@ def lockfile_digests(path: str) -> LockedDigests:
                     out[("npm", name, version)] = {"integrity": integrity.split()}
         return out
     try:
-        toml_doc = _toml_module().loads(data.decode("utf-8"))
+        lock_text = data.decode("utf-8")
+        pnpm_doc = _parse_pnpm_yaml(lock_text)
+        if pnpm_doc is not None:
+            pins, _ = _pnpm_pins(pnpm_doc)
+            return {
+                key: {"integrity": sorted(set(value["integrity"]))}
+                for key, value in pins.items()
+                if value["integrity"]
+            }
+        toml_doc = _toml_module().loads(lock_text)
     except Exception:  # not TOML, not UTF-8, or no tomllib (3.10): no digests
         return out
     if is_uv_lock_doc(toml_doc):

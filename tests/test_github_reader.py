@@ -642,11 +642,24 @@ class TestUnsupportedDependencyFiles:
         assert inspection.coverage == COVERAGE_COMPLETE
         assert sorted(d["package"] for d in inspection.dependencies) == ["celery", "django"]
 
+    @pytest.mark.parametrize("paths", [["pnpm-lock.yaml"], ["package.json", "pnpm-lock.yaml"]])
+    def test_pnpm_lock_repository_is_complete(self, monkeypatch, paths):
+        lock = (
+            "lockfileVersion: '9.0'\n"
+            "packages:\n"
+            "  is-number@7.0.0:\n"
+            "    resolution: {integrity: sha512-digest}\n"
+        )
+        inspection = self._inspect(monkeypatch, paths, blobs={"pnpm-lock.yaml": lock})
+        assert inspection.coverage == COVERAGE_COMPLETE
+        assert [(d["package"], d["version"]) for d in inspection.dependencies] == [
+            ("is-number", "7.0.0"),
+        ]
+
     @pytest.mark.parametrize(
         "path",
         [
             "yarn.lock",
-            "pnpm-lock.yaml",
             "Pipfile",
             "Pipfile.lock",
             "bun.lock",

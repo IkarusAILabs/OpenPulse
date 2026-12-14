@@ -24,7 +24,95 @@ CARGO_FIXTURE = "data/fixtures/lockfiles/Cargo.lock"
 COMPOSER_FIXTURE = "data/fixtures/lockfiles/composer.lock"
 NUGET_FIXTURE = "data/fixtures/lockfiles/packages.lock.json"
 UV_FIXTURE = "data/fixtures/lockfiles/uv.lock"
+PNPM_FIXTURES = [f"data/fixtures/lockfiles/pnpm-v{version}.yaml" for version in (6, 9)]
 MALFORMED_FIXTURE = "data/fixtures/lockfiles/malformed.txt"
+
+
+class TestPnpmReader:
+    @pytest.mark.parametrize("path", PNPM_FIXTURES)
+    def test_generated_lockfiles_use_registry_name_and_preserve_integrity(self, path):
+        deps, skipped, fmt = read_lockfile(path)
+        assert fmt == "pnpm"
+        assert {dep["ecosystem"] for dep in deps} == {"npm"}
+        assert {dep["package"]: dep["version"] for dep in deps} == {
+            "@babel/runtime": "7.26.9",
+            "is-number": "7.0.0",
+            "js-tokens": "4.0.0",
+            "loose-envify": "1.4.0",
+            "object-assign": "4.1.1",
+            "prop-types": "15.8.1",
+            "react-is": "16.13.1",
+            "regenerator-runtime": "0.14.1",
+        }
+        assert len(skipped) == 1
+        assert "local-lib" in skipped[0]
+        digests = lockfile_digests(path)
+        assert len(digests) == len(deps)
+        assert digests["npm", "is-number", "7.0.0"] == {
+            "integrity": ["sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+"
+                          "pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng=="],
+        }
+
+    def test_peer_variants_and_uncheckable_sources(self, tmp_path):
+        path = tmp_path / "renamed.txt"
+        path.write_text(
+            """
+lockfileVersion: '6.0'
+importers:
+  .:
+    dependencies:
+      sibling:
+        specifier: workspace:*
+        version: link:../sibling
+packages:
+  /lib@1.2.3(peer@2.0.0):
+    resolution: {integrity: sha512-first}
+  /lib@1.2.3(peer@3.0.0):
+    resolution: {integrity: sha512-second}
+  /private@2.1.0:
+    resolution: {tarball: 'https://packages.example.invalid/private/-/private-2.1.0.tgz'}
+  /repo@git+https://example.invalid/repo.git:
+    resolution: {type: git}
+  /invalid@^1.0.0:
+    resolution: {}
+  /missing@1.0.0: {}
+  /malformed@1.0.0: null
+""",
+            encoding="utf-8",
+        )
+        deps, skipped, fmt = read_lockfile(str(path))
+        assert fmt == "pnpm"
+        assert [(d["package"], d["version"]) for d in deps] == [("lib", "1.2.3")]
+        assert len(skipped) == 6
+        for fragment in (
+            "workspace link",
+            "not from the public npm registry",
+            "/repo@git+",
+            "/invalid@^",
+            "missing or invalid resolution",
+            "requires a string key and a mapping",
+        ):
+            assert any(fragment in reason for reason in skipped)
+        assert lockfile_digests(str(path)) == {
+            ("npm", "lib", "1.2.3"): {"integrity": ["sha512-first", "sha512-second"]},
+        }
+
+    @pytest.mark.parametrize("source, error", [
+        ("lockfileVersion: '6.0'\npackages: [", "invalid pnpm lockfile YAML"),
+        ("lockfileVersion: '9.0'\npackages: []", "packages.*mapping"),
+        ("lockfileVersion: '9.0'", "missing its dependency or settings mappings"),
+        ("lockfileVersion: '5.4'\npackages: {}", "supported lockfileVersion"),
+    ])
+    def test_bad_structure(self, tmp_path, source, error):
+        path = tmp_path / "pnpm-lock.yaml"
+        path.write_text(source, encoding="utf-8")
+        with pytest.raises(ValueError, match=error):
+            read_lockfile(str(path))
+
+    def test_empty_lockfile(self, tmp_path):
+        path = tmp_path / "pnpm-lock.yaml"
+        path.write_text("lockfileVersion: '9.0'\nsettings: {}", encoding="utf-8")
+        assert read_lockfile(str(path)) == ([], [], "pnpm")
 
 
 class TestNpmReader:
@@ -393,6 +481,14 @@ class TestCheckCliLockfile:
         # bitnami/redis:7.2 image matches the event artifact scope.
         assert "lockfile (poetry.lock): 2 pinned package(s), 1 skipped" in out.output
         assert "1/5 dependencies affected" in out.output
+
+    def test_pnpm_pins_reach_check(self):
+        out = self._run(
+            "--lockfile", PNPM_FIXTURES[1], "--event", "data/fixtures/django-eol/event.json"
+        )
+        assert out.exit_code == 0, out.output
+        assert "lockfile (pnpm-lock.yaml): 8 pinned package(s), 1 skipped" in out.output
+        assert "is-number==7.0.0:" in out.output
 
     def test_lockfile_composes_with_sbom(self):
         out = self._run(

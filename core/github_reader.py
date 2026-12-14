@@ -113,6 +113,7 @@ SUPPORTED_LOCKFILES = {
     "packages.lock.json",
     "go.sum",
     "uv.lock",
+    "pnpm-lock.yaml",
 }
 
 SUPPORTED_SBOMS = {
@@ -133,7 +134,6 @@ SUPPORTED_INVENTORIES = {
 # repository built on them reading COMPLETE (unknown stays unknown).
 UNSUPPORTED_DEPENDENCY_FILES = {
     "yarn.lock",
-    "pnpm-lock.yaml",
     "Pipfile",
     "Pipfile.lock",
     "bun.lock",
@@ -598,11 +598,11 @@ def _include_target(path: str, target: str) -> str | None:
     return resolved if _safe_repo_path(resolved) else None
 
 
-def _unsupported_reason(path: str, npm_lock_dirs: set[str]) -> str | None:
+def _unsupported_reason(path: str, node_lock_dirs: set[str]) -> str | None:
     """Why a recognised but unreadable dependency file was not inspected.
 
     Returns None for files that are not dependency files. ``package.json``
-    is read through the ``package-lock.json`` beside it, so it is only
+    is read through the npm or pnpm lockfile beside it, so it is only
     reported when that lockfile is absent. Requirements variants are read
     (v0.18.0 S2) and never reach here.
     """
@@ -610,9 +610,9 @@ def _unsupported_reason(path: str, npm_lock_dirs: set[str]) -> str | None:
     if filename in UNSUPPORTED_DEPENDENCY_FILES:
         return f"{path}: {UNSUPPORTED_REASON}"
     if filename == "package.json":
-        if directory in npm_lock_dirs:
+        if directory in node_lock_dirs:
             return None
-        return f"{path}: {UNSUPPORTED_REASON} (no package-lock.json beside it)"
+        return f"{path}: {UNSUPPORTED_REASON} (no package-lock.json or pnpm-lock.yaml beside it)"
     return None
 
 
@@ -689,6 +689,11 @@ def discover_dependency_files(
         for e in entries
         if e.get("type") == "blob" and e.get("path", "").rpartition("/")[2] == "package-lock.json"
     }
+    node_lock_dirs = npm_lock_dirs | {
+        e.get("path", "").rpartition("/")[0]
+        for e in entries
+        if e.get("type") == "blob" and e.get("path", "").rpartition("/")[2] == "pnpm-lock.yaml"
+    }
     composer_lock_dirs = {
         e.get("path", "").rpartition("/")[0]
         for e in entries
@@ -718,7 +723,7 @@ def discover_dependency_files(
         if not is_supported and _is_requirements_variant(path):
             is_supported, file_type = True, "requirements"
         if not is_supported:
-            reason = _unsupported_reason(path, npm_lock_dirs)
+            reason = _unsupported_reason(path, node_lock_dirs)
             if reason is not None and filename == "package.json":
                 # Possibly an npm workspace member, read through an ancestor's
                 # package-lock.json (S5): decided once the lockfiles are read.

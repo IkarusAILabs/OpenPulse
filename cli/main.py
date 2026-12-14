@@ -2884,6 +2884,7 @@ def _load_check_inputs(
             "composer": "composer.lock",
             "nuget": "packages.lock.json",
             "uv": "uv.lock",
+            "pnpm": "pnpm-lock.yaml",
         }.get(lock_format, lock_format)
         if lock_deps:
             _echo(

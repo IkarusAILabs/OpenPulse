@@ -84,11 +84,11 @@ def test_a_package_json_the_lockfile_does_not_list_is_not_inspected(monkeypatch)
     assert inspection.coverage == COVERAGE_PARTIAL
     assert inspection.coverage_reasons == [
         "tools/script/package.json: dependency file not supported; its dependencies were not "
-        "inspected (no package-lock.json beside it)"
+        "inspected (no package-lock.json or pnpm-lock.yaml beside it)"
     ]
 
 
-def test_pnpm_workspaces_are_listed_as_not_inspected(monkeypatch):
+def test_malformed_pnpm_workspace_lock_keeps_coverage_partial(monkeypatch):
     inspection = _inspect(
         monkeypatch,
         {
@@ -100,11 +100,15 @@ def test_pnpm_workspaces_are_listed_as_not_inspected(monkeypatch):
     )
 
     assert inspection.coverage == COVERAGE_PARTIAL
-    for path in ("pnpm-lock.yaml", "package.json", "packages/api/package.json"):
-        assert any(
-            r.startswith(f"{path}: dependency file not supported")
-            for r in (inspection.coverage_reasons)
-        ), path
+    assert any(
+        reason.startswith("pnpm-lock.yaml:")
+        and "missing its dependency or settings mappings" in reason
+        for reason in inspection.coverage_reasons
+    )
+    assert any(
+        reason.startswith("packages/api/package.json: dependency file not supported")
+        for reason in inspection.coverage_reasons
+    )
 
 
 # ---------------------------------------------------------------------------
