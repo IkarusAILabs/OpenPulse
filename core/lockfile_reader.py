@@ -1,7 +1,7 @@
 """Lockfile readers - pinned entries become checkable dependencies.
 
-Three formats, one discipline: package-lock.json (npm v1/v2/v3),
-poetry.lock, uv.lock, and Cargo.lock all normalize into the same dep shapes
+Supported lockfiles, including package-lock.json, poetry.lock, uv.lock,
+Pipfile.lock, and Cargo.lock, normalize into the same dependency shapes
 the watchlist and SBOM paths use (`{kind: package, package,
 ecosystem, version}`) and feed `core.risk.check.check_dependency`
 without touching matching semantics. A pinned version is REQUIRED:
@@ -22,6 +22,7 @@ clean error instead of pulling a parser in.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from core import sbom_reader
@@ -371,12 +372,12 @@ def is_uv_lock_doc(doc: dict[str, Any]) -> bool:
 
 #: The PyPI index as uv records it. A package from any other index (a company
 #: index, a mirror) is skipped: its name on pypi.org may be another project.
-_UV_PYPI_INDEX = "https://pypi.org/simple"
+_PYPI_INDEX = "https://pypi.org/simple"
 
 
 def _uv_registry_is_pypi(source: Any) -> bool:
     url = source.get("registry") if isinstance(source, dict) else None
-    return isinstance(url, str) and url.rstrip("/") == _UV_PYPI_INDEX
+    return isinstance(url, str) and url.rstrip("/") == _PYPI_INDEX
 
 
 def _uv_source_kind(source: Any) -> str | None:
@@ -458,6 +459,86 @@ def _uv_sha256(entry: dict[str, Any]) -> list[str]:
     ]
 
 
+_PIPFILE_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
+_PIPFILE_PIN = re.compile(r"==([0-9][0-9A-Za-z!+._-]*)")
+_PIPFILE_SHA256 = re.compile(r"sha256:([0-9A-Fa-f]{64})")
+_PIPFILE_DIRECT_SOURCES = ("git", "hg", "svn", "bzr", "path", "file", "url", "editable")
+
+
+def is_pipfile_lock_doc(doc: dict[str, Any]) -> bool:
+    meta = doc.get("_meta")
+    return isinstance(meta, dict) and type(meta.get("pipfile-spec")) is int
+
+
+def _read_pipfile_pins(
+    doc: dict[str, Any],
+) -> tuple[LockedDigests, list[str]]:
+    """Return supported pins and their hashes together so both readers agree."""
+    if not is_pipfile_lock_doc(doc):
+        raise ValueError("Pipfile.lock needs an integer `_meta.pipfile-spec`")
+    for group in ("default", "develop"):
+        if not isinstance(doc.get(group), dict):
+            raise ValueError(f"Pipfile.lock `{group}` must be a mapping")
+    sources = doc["_meta"].get("sources")
+    if not isinstance(sources, list) or not sources:
+        raise ValueError("Pipfile.lock needs a non-empty `_meta.sources` list")
+    indexes: dict[str, str] = {}
+    for source in sources:
+        if not isinstance(source, dict):
+            raise ValueError("Pipfile.lock source must be a mapping")
+        name, url = source.get("name"), source.get("url")
+        if not isinstance(name, str) or not name or not isinstance(url, str) or name in indexes:
+            raise ValueError("Pipfile.lock sources need distinct names and a URL")
+        indexes[name] = url.rstrip("/")
+
+    pins: LockedDigests = {}
+    skipped: list[str] = []
+    default_index = next(iter(indexes))
+    for group, entries in doc.items():
+        if group == "_meta":
+            continue
+        if not isinstance(entries, dict):
+            raise ValueError(f"Pipfile.lock `{group}` must be a mapping")
+        for name, entry in entries.items():
+            label = f"`{group}.{name}`"
+            if not isinstance(entry, dict):
+                skipped.append(f"{label}: not a mapping")
+                continue
+            if not _PIPFILE_NAME.fullmatch(name):
+                skipped.append(f"{label}: invalid package name")
+                continue
+            direct = next((key for key in _PIPFILE_DIRECT_SOURCES if entry.get(key)), None)
+            if direct:
+                skipped.append(f"{label}: {direct} source is not a registry pin")
+                continue
+            version = entry.get("version")
+            pin = _PIPFILE_PIN.fullmatch(version) if isinstance(version, str) else None
+            if pin is None:
+                skipped.append(f"{label}: no exact pinned version - skipped, never range-guessed")
+                continue
+            index = entry.get("index", default_index)
+            if not isinstance(index, str) or indexes.get(index) != _PYPI_INDEX:
+                skipped.append(f"{label}: index is not established as PyPI")
+                continue
+            package = re.sub(r"[-_.]+", "-", name).lower()
+            algorithms = pins.setdefault(("PyPI", package, pin[1]), {"sha256": []})
+            hashes = entry.get("hashes")
+            if isinstance(hashes, list):
+                for candidate in hashes:
+                    if not isinstance(candidate, str):
+                        continue
+                    digest = _PIPFILE_SHA256.fullmatch(candidate)
+                    if digest:
+                        algorithms["sha256"].append(digest[1].lower())
+    return pins, skipped
+
+
+def load_pipfile_lock_doc(doc: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+    pins, skipped = _read_pipfile_pins(doc)
+    deps = [_pinned_dep(package, ecosystem, version) for ecosystem, package, version in pins]
+    return deps, skipped
+
+
 def _toml_module() -> Any:
     """stdlib tomllib (3.11+); on 3.10 refuse instead of adding a dependency."""
     try:
@@ -489,11 +570,14 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
             return (*load_package_lock_doc(doc), "npm")
         if is_composer_lock_doc(doc):
             return (*load_composer_lock_doc(doc), "composer")
+        if is_pipfile_lock_doc(doc):
+            return (*load_pipfile_lock_doc(doc), "pipfile")
         if isinstance(doc.get("version"), int) and isinstance(doc.get("dependencies"), dict):
             return (*load_nuget_lock_doc(doc), "nuget")
         raise ValueError(
             "valid JSON but no integer `lockfileVersion`, composer `content-hash` with a "
-            "`packages` list, or NuGet `dependencies` mapping - not a recognised lockfile"
+            "`packages` list, Pipfile `_meta.pipfile-spec`, or NuGet `dependencies` mapping"
+            " - not a recognised lockfile"
         )
     tomllib = _toml_module()
     try:
@@ -548,6 +632,13 @@ def lockfile_digests(path: str) -> LockedDigests:
                     name = _npm_package_name(str(key), entry)
                     out[("npm", name, version)] = {"integrity": integrity.split()}
         return out
+    if isinstance(doc, dict) and is_pipfile_lock_doc(doc):
+        pins, _ = _read_pipfile_pins(doc)
+        return {
+            key: {"sha256": sorted(set(digests["sha256"]))}
+            for key, digests in pins.items()
+            if digests["sha256"]
+        }
     try:
         toml_doc = _toml_module().loads(data.decode("utf-8"))
     except Exception:  # not TOML, not UTF-8, or no tomllib (3.10): no digests

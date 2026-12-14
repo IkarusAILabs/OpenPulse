@@ -113,6 +113,7 @@ SUPPORTED_LOCKFILES = {
     "packages.lock.json",
     "go.sum",
     "uv.lock",
+    "Pipfile.lock",
 }
 
 SUPPORTED_SBOMS = {
@@ -135,7 +136,6 @@ UNSUPPORTED_DEPENDENCY_FILES = {
     "yarn.lock",
     "pnpm-lock.yaml",
     "Pipfile",
-    "Pipfile.lock",
     "bun.lock",
     "bun.lockb",
     "gradle.lockfile",
@@ -689,10 +689,11 @@ def discover_dependency_files(
         for e in entries
         if e.get("type") == "blob" and e.get("path", "").rpartition("/")[2] == "package-lock.json"
     }
-    composer_lock_dirs = {
-        e.get("path", "").rpartition("/")[0]
+    paired_lockfiles = {
+        e.get("path", "")
         for e in entries
-        if e.get("type") == "blob" and e.get("path", "").rpartition("/")[2] == "composer.lock"
+        if e.get("type") == "blob"
+        and e.get("path", "").rpartition("/")[2] in {"composer.lock", "Pipfile.lock"}
     }
 
     for entry in entries:
@@ -710,9 +711,9 @@ def discover_dependency_files(
             continue
 
         filename = parts[-1]
-        if filename == "composer.json" and "/".join(parts[:-1]) in composer_lock_dirs:
-            # Covered by the composer.lock beside it: reading the manifest
-            # instead would report the same packages as range declarations.
+        companion = {"composer.json": "composer.lock", "Pipfile": "Pipfile.lock"}.get(filename)
+        if companion and "/".join([*parts[:-1], companion]) in paired_lockfiles:
+            # The adjacent lockfile covers the manifest's resolved dependencies.
             continue
         is_supported, file_type = _is_dependency_file(filename)
         if not is_supported and _is_requirements_variant(path):

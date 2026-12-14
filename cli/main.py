@@ -2884,6 +2884,7 @@ def _load_check_inputs(
             "composer": "composer.lock",
             "nuget": "packages.lock.json",
             "uv": "uv.lock",
+            "pipfile": "Pipfile.lock",
         }.get(lock_format, lock_format)
         if lock_deps:
             _echo(
@@ -3003,7 +3004,8 @@ def _load_check_inputs(
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Cargo.lock) — pinned entries only, "
+    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock) — "
+    "pinned entries only, "
     "composable with --watchlist/--sbom/--spdx",
 )
 @click.option(
@@ -3383,7 +3385,8 @@ def check(
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Cargo.lock) — pinned entries only, "
+    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock) — "
+    "pinned entries only, "
     "composable with --watchlist/--sbom/--spdx",
 )
 @click.option(
@@ -3539,7 +3542,8 @@ def digest(
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Cargo.lock) — pinned entries only, "
+    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock) — "
+    "pinned entries only, "
     "composable with --watchlist/--sbom/--spdx",
 )
 @click.option(
@@ -3728,7 +3732,8 @@ def _warnings_gate(built, fail_on, inspections) -> None:
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Cargo.lock), pinned entries only",
+    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock), "
+    "pinned entries only",
 )
 @click.option(
     "--manifest",
@@ -4347,7 +4352,7 @@ def sweep(store, projects, out, history_key_file=None, history_previous_keys_fil
 @click.option(
     "--lockfile",
     type=click.Path(exists=True),
-    help="package-lock.json / poetry.lock / uv.lock / Cargo.lock",
+    help="package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock",
 )
 @click.option(
     "--manifest",
