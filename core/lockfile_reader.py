@@ -475,7 +475,7 @@ def _toml_module() -> Any:
 
 _PNPM_MARKER = re.compile(r"(?m)^lockfileVersion\s*:")
 _PNPM_PACKAGE = re.compile(
-    r"(?P<name>(?:@[a-z0-9._~-]+/)?[a-z0-9._~-]+)"
+    r"(?P<name>(?:@[A-Za-z0-9._~-]+/)?[A-Za-z0-9._~-]+)"
     r"@(?P<version>[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?)"
 )
 _PNPM_GROUPS = ("dependencies", "devDependencies", "optionalDependencies")

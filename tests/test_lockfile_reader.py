@@ -97,6 +97,24 @@ packages:
             ("npm", "lib", "1.2.3"): {"integrity": ["sha512-first", "sha512-second"]},
         }
 
+    @pytest.mark.parametrize("lock_text", [
+        (
+            "lockfileVersion: '6.0'\npackages:\n"
+            "  /JSONStream@1.3.5:\n    resolution: {integrity: sha512-abc}\n"
+        ),
+        (
+            "lockfileVersion: '9.0'\npackages:\n"
+            "  JSONStream@1.3.5:\n    resolution: {integrity: sha512-abc}\n"
+        ),
+    ])
+    def test_accepts_mixed_case_npm_package_names(self, tmp_path, lock_text):
+        path = tmp_path / "pnpm-lock.yaml"
+        path.write_text(lock_text, encoding="utf-8")
+        deps, skipped, fmt = read_lockfile(str(path))
+        assert fmt == "pnpm"
+        assert skipped == []
+        assert [(d["package"], d["version"]) for d in deps] == [("JSONStream", "1.3.5")]
+
     @pytest.mark.parametrize("source, error", [
         ("lockfileVersion: '6.0'\npackages: [", "invalid pnpm lockfile YAML"),
         ("lockfileVersion: '9.0'\npackages: []", "packages.*mapping"),
