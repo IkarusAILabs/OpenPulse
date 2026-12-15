@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from core import sbom_reader
 from core.bounded_io import loads_json, read_bytes
@@ -370,14 +371,28 @@ def is_uv_lock_doc(doc: dict[str, Any]) -> bool:
     )
 
 
-#: The PyPI index as uv records it. A package from any other index (a company
+#: Official PyPI simple index URLs. A package from any other index (a company
 #: index, a mirror) is skipped: its name on pypi.org may be another project.
-_PYPI_INDEX = "https://pypi.org/simple"
+_PYPI_INDEXES = frozenset({
+    "https://pypi.org/simple",
+    "https://pypi.python.org/simple",
+})
+
+
+def _is_pypi_index(url: Any) -> bool:
+    if not isinstance(url, str):
+        return False
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return False
+    normalized = f"{parts.scheme.lower()}://{parts.netloc.lower()}{parts.path.rstrip('/')}"
+    return normalized in _PYPI_INDEXES and not parts.query and not parts.fragment
 
 
 def _uv_registry_is_pypi(source: Any) -> bool:
     url = source.get("registry") if isinstance(source, dict) else None
-    return isinstance(url, str) and url.rstrip("/") == _PYPI_INDEX
+    return _is_pypi_index(url)
 
 
 def _uv_source_kind(source: Any) -> str | None:
@@ -517,7 +532,7 @@ def _read_pipfile_pins(
                 skipped.append(f"{label}: no exact pinned version - skipped, never range-guessed")
                 continue
             index = entry.get("index", default_index)
-            if not isinstance(index, str) or indexes.get(index) != _PYPI_INDEX:
+            if not isinstance(index, str) or not _is_pypi_index(indexes.get(index)):
                 skipped.append(f"{label}: index is not established as PyPI")
                 continue
             package = re.sub(r"[-_.]+", "-", name).lower()

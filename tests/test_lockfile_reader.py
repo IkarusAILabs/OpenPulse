@@ -81,6 +81,26 @@ class TestPipfileReader:
             assert any(reason.startswith(reason_prefix) for reason in skipped)
         assert lockfile_digests(str(path)) == {}
 
+    @pytest.mark.parametrize("source_url", [
+        "https://pypi.python.org/simple",
+        "https://pypi.python.org/simple/",
+        "https://pypi.org/simple",
+    ])
+    def test_accepts_legacy_and_canonical_pypi_index_urls(self, tmp_path, source_url):
+        path = tmp_path / "Pipfile.lock"
+        path.write_text(json.dumps({
+            "_meta": {
+                "pipfile-spec": 6,
+                "sources": [{"name": "pypi", "url": source_url, "verify_ssl": True}],
+            },
+            "default": {"requests": {"version": "==2.31.0", "index": "pypi"}},
+            "develop": {},
+        }), encoding="utf-8")
+        deps, skipped, fmt = read_lockfile(str(path))
+        assert fmt == "pipfile"
+        assert skipped == []
+        assert [(d["package"], d["version"]) for d in deps] == [("requests", "2.31.0")]
+
     @pytest.mark.parametrize("payload, error", [
         ('{"_meta": {"pipfile-spec": 6}, "default": {}, "develop": []}', "develop"),
         ('{"_meta": {"pipfile-spec": 6}, "default": {}, "develop": {}}', "sources"),
