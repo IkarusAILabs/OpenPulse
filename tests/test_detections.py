@@ -2,6 +2,7 @@
 
 import json
 import threading
+from datetime import date
 
 import pytest
 
@@ -544,7 +545,9 @@ def test_report_ledger_feeds_upcoming_changes_across_runs(tmp_path):
     markdown = build_report(
         "2026-10",
         [_report_item("django", finding)],
-        today=None,
+        # Pinned before the effective date: the upcoming line this asserts
+        # only renders while the change is still ahead (issue: time-bomb test).
+        today=date(2026, 10, 1),
         ledger_root=str(root),
         history_keys=TEST_KEYS,
     )
@@ -568,7 +571,12 @@ def test_report_without_ledger_makes_no_detection_claim(tmp_path):
         "affected_versions": ["4.2"],
         "sources": ["endoflife.date"],
     }
-    markdown = build_report("2026-10", [_report_item("django", finding)], today=None)
+    markdown = build_report(
+        "2026-10",
+        [_report_item("django", finding)],
+        # Pinned before the effective date so an invented date would render.
+        today=date(2026, 10, 1),
+    )
     assert "OpenPulse first detected: 2026-07-01" not in markdown
 
 
@@ -602,7 +610,9 @@ def test_report_existing_first_detected_at_is_never_overwritten(tmp_path):
     markdown = build_report(
         "2026-10",
         [_report_item("django", finding)],
-        today=None,
+        # Pinned before the effective date: the upcoming line this asserts
+        # only renders while the change is still ahead (issue: time-bomb test).
+        today=date(2026, 10, 1),
         ledger_root=str(root),
         history_keys=TEST_KEYS,
     )
