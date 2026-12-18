@@ -5,6 +5,6 @@
   "description": "Bridge to node-semver, pinned for evaluation baseline V (evaluation/REGISTRATION.md)",
   "license": "Apache-2.0",
   "dependencies": {
-    "semver": "7.8.5"
+    "semver": "7.8.6"
   }
 }
