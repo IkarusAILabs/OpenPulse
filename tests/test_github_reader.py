@@ -616,7 +616,7 @@ class TestUnsupportedDependencyFiles:
     def test_reported_case_is_partial_not_complete(self, monkeypatch):
         inspection = self._inspect(
             monkeypatch,
-            ["requirements.txt", "yarn.lock", "Pipfile.lock", "requirements-dev.txt"],
+            ["requirements.txt", "yarn.lock", "pnpm-lock.yaml", "requirements-dev.txt"],
             blobs={
                 "requirements.txt": "requests==2.32.0\n",
                 "requirements-dev.txt": "-r requirements.txt\npytest==8.0\n",
@@ -624,7 +624,7 @@ class TestUnsupportedDependencyFiles:
         )
 
         assert inspection.coverage == COVERAGE_PARTIAL
-        for name in ("yarn.lock", "Pipfile.lock"):
+        for name in ("yarn.lock", "pnpm-lock.yaml"):
             assert any(
                 r.startswith(f"{name}: dependency file not supported")
                 for r in inspection.coverage_reasons
@@ -641,6 +641,15 @@ class TestUnsupportedDependencyFiles:
 
         assert inspection.coverage == COVERAGE_COMPLETE
         assert sorted(d["package"] for d in inspection.dependencies) == ["celery", "django"]
+
+    @pytest.mark.parametrize("paths", [["Pipfile.lock"], ["Pipfile", "Pipfile.lock"]])
+    def test_pipfile_lock_repository_is_complete(self, monkeypatch, paths):
+        with open("data/fixtures/lockfiles/Pipfile.lock", encoding="utf-8") as f:
+            lock = f.read()
+        inspection = self._inspect(monkeypatch, paths, blobs={"Pipfile.lock": lock})
+
+        assert inspection.coverage == COVERAGE_COMPLETE
+        assert sorted(d["package"] for d in inspection.dependencies) == ["pytest", "requests"]
 
     @pytest.mark.parametrize("paths", [["pnpm-lock.yaml"], ["package.json", "pnpm-lock.yaml"]])
     def test_pnpm_lock_repository_is_complete(self, monkeypatch, paths):
@@ -661,7 +670,6 @@ class TestUnsupportedDependencyFiles:
         [
             "yarn.lock",
             "Pipfile",
-            "Pipfile.lock",
             "bun.lock",
             "bun.lockb",
             "gradle.lockfile",
