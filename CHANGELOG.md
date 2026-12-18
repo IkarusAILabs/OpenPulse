@@ -6,6 +6,7 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ### Added
 
+- **`pnpm-lock.yaml` versions 6 and 9 are read (part of #386; #406, thanks @iannini25).** Each package resolved from the public npm registry becomes a checkable dependency with its integrity digests, merged across peer-dependency variants; package names keep their case (`JSONStream`). Workspace links, `file:`, git and tarball-URL entries are skipped with their reason.
 - **`uv.lock` is read (part of #386; #393, thanks @iannini25).** uv's lockfile joins `package-lock.json`, `poetry.lock` and `Cargo.lock`: each package pinned from PyPI becomes a checkable dependency, with its sdist and wheel sha256 digests for the gate's digest check. The project itself (`editable`, `virtual`), `path`, `directory`, `git` and `url` sources, and packages from any index other than `https://pypi.org/simple` (a company index or a mirror, whose names on pypi.org may be other projects) are skipped, each with its reason. A uv.lock is recognised by its `requires-python` or its table-valued `source`, so it is never read as a Cargo.lock. A repository whose only lockfile is `uv.lock` now inspects COMPLETE, and the pre-commit hook gates `uv.lock`.
 
 ### Fixed
