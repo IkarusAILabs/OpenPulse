@@ -20,6 +20,9 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from core.endoflife_support import ENDED as SUPPORT_ENDED
+from core.endoflife_support import support_state
+
 EOL_WARN_DAYS = 180
 
 #: How a registry finding was detected. ``namespace_heuristic`` fires on
@@ -119,8 +122,8 @@ def analyze_endoflife(
                     "supporting": [e],
                 }
             )
-        support = _parse_date(e.get("support"))
-        if support is not None and support <= today:
+        support_status, support = support_state(e.get("support"), today)
+        if support_status == SUPPORT_ENDED:
             findings.append(
                 {
                     "analyst": "change",
@@ -128,10 +131,10 @@ def analyze_endoflife(
                     "signal": "support",
                     "title": f"{product} {cycle} ended active support",
                     "summary": f"Active support for cycle {cycle} ended "
-                    f"{_lifecycle_when(e.get('support'))}; only security fixes, if any.",
+                    f"{_support_when(support)}; only security fixes, if any.",
                     "impact": "REVIEW",
                     "event_date": str(e.get("support")),
-                    "effective_at": (None if e.get("support") is True else str(support)),
+                    "effective_at": (str(support) if support else None),
                     "observed_at": str(today),
                     "lifecycle_state": STATE_EFFECTIVE,
                     "scope": {
@@ -153,6 +156,11 @@ def _lifecycle_when(raw: Any) -> str:
     if raw is True:
         return "(date not published)"
     return f"on {raw}"
+
+
+def _support_when(day: date | None) -> str:
+    """Human rendering of an active-support end; a dateless end has none."""
+    return f"on {day}" if day else "(date not published)"
 
 
 def _is_legacy_ns(namespace: str) -> bool:
