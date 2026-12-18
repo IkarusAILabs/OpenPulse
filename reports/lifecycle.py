@@ -18,6 +18,8 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from core.endoflife_support import ENDED as SUPPORT_ENDED
+from core.endoflife_support import support_state
 from core.leadtime import parse_day
 
 #: Status vocabulary, most severe first for primary-status selection.
@@ -90,8 +92,8 @@ def collect_lifecycle_status(
                 )
                 details.append(f"{product} {cycle} EOL {eol_day}")
             continue
-        support_day = parse_day(support_raw) if support_raw is not True else None
-        if support_raw is True or (support_day is not None and support_day <= today):
+        support_status, support_day = support_state(support_raw, today)
+        if support_status == SUPPORT_ENDED:
             support_ended.append(
                 {"version": cycle, "date": str(support_day) if support_day else None}
             )

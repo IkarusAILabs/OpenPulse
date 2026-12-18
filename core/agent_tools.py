@@ -1538,6 +1538,7 @@ def project_lifecycle(
 ) -> dict[str, Any]:
     """Release cycles of one project with their support status today
     (endoflife.date), so an agent can pick a supported version."""
+    from core.endoflife_support import support_state
     from core.entities.resolve import resolve_project
 
     today = today or date.today()
@@ -1555,6 +1556,7 @@ def project_lifecycle(
                 "latest": e.get("latest"),
                 "eol": e.get("eol"),
                 "support_ends": e.get("support"),
+                "active_support": support_state(e.get("support"), today)[0],
                 "status": _cycle_status(e.get("eol"), today),
                 "source": e.get("link"),
             }
