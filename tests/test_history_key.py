@@ -7,6 +7,7 @@ recomputed is not VALID_KEYED. Design: docs/KEYED_INTEGRITY.md.
 import base64
 import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -41,6 +42,25 @@ def test_generated_key_parses_and_ids_are_stable():
     assert key.key_id == key_id and key_id.startswith("hk1:")
     assert parse_key(text).key_id == key_id
     assert text not in repr(key)
+
+
+def test_generated_keys_are_url_safe_so_no_shell_rewrites_them():
+    """A key starting with `/` is rewritten into a path by Git Bash on Windows."""
+    for _ in range(200):
+        text, _key_id = generate_key()
+        assert "/" not in text and "+" not in text
+        assert parse_key(text).secret == base64.urlsafe_b64decode(text)
+
+
+def test_the_action_keeps_the_key_variables_from_path_conversion():
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    action = yaml.safe_load((root / "action.yml").read_text(encoding="utf-8"))
+    steps = [s for s in action["runs"]["steps"] if "OPENPULSE_HISTORY_KEY" in s.get("env", {})]
+    assert steps
+    for step in steps:
+        assert step["env"]["MSYS2_ENV_CONV_EXCL"] == "OPENPULSE_HISTORY_KEY", step.get("id")
 
 
 def test_url_safe_and_unpadded_base64_are_accepted():

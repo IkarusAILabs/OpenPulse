@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -187,8 +188,10 @@ def test_main_writes_the_output_and_keeps_the_token_from_the_lookups(work, monke
 
     monkeypatch.setattr(action_gate, "_gate", gate)
     assert action_gate.main() == 0
-    breached, receipts = output.read_text(encoding="utf-8").splitlines()
+    breached, receipts, outcome = output.read_text(encoding="utf-8").splitlines()
     assert breached == "threshold-breached=true"
+    # A4: the gate is stubbed here, so no receipt was written: no outcome.
+    assert outcome == "policy-outcome="
     directory = Path(receipts.removeprefix("receipts="))
     assert directory.is_dir() and directory.parent == work
     assert gated[0][-2:] == ["--receipt", str(directory / "receipt-0.json")]
@@ -247,8 +250,9 @@ def test_the_gate_input_runs_only_the_gate():
     upload = next(s for s in action["runs"]["steps"] if "upload-sarif" in s.get("uses", ""))
     assert "inputs.gate == ''" in upload["if"]
     assert steps["Enforce the gate"]["if"] == "steps.gate.outputs.threshold-breached == 'true'"
-    assert "steps.gate.outputs.threshold-breached" in (
-        action["outputs"]["threshold-breached"]["value"]
+    assert (
+        "steps.gate.outputs.threshold-breached"
+        in (action["outputs"]["threshold-breached"]["value"])
     )
 
 
@@ -257,3 +261,17 @@ def test_gate_inputs_reach_the_script_as_environment_only():
     assert "${{" not in step["run"]
     assert step["env"]["IN_GATE"] == "${{ inputs.gate }}"
     assert step["env"]["IN_BASE_SHA"] == "${{ inputs.base-sha }}"
+
+
+def test_the_policy_outcome_output_is_the_worst_across_receipts(tmp_path):
+    """A4: one file passing and one not established is INSUFFICIENT_EVIDENCE;
+    any violation is VIOLATION; unreadable receipts are skipped."""
+    for index, outcome in enumerate(["PASS", "INSUFFICIENT_EVIDENCE", None]):
+        (tmp_path / f"receipt-{index}.json").write_text(
+            json.dumps({"outcome": outcome}), encoding="utf-8"
+        )
+    (tmp_path / "receipt-9.json").write_text("{not json", encoding="utf-8")
+    assert action_gate.policy_outcome(str(tmp_path)) == "INSUFFICIENT_EVIDENCE"
+    (tmp_path / "receipt-3.json").write_text(json.dumps({"outcome": "VIOLATION"}), encoding="utf-8")
+    assert action_gate.policy_outcome(str(tmp_path)) == "VIOLATION"
+    assert action_gate.policy_outcome(str(tmp_path / "empty")) == ""

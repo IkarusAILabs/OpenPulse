@@ -40,7 +40,7 @@ Every result carries the evidence URLs and the `provenance.content_hash` of the 
 | Input | Default | Meaning |
 |---|---|---|
 | `manifest` | | `requirements.txt` / `pyproject.toml` / `pom.xml` / `go.mod` / `Cargo.toml` |
-| `lockfile` | | `package-lock.json` / `poetry.lock` / `Cargo.lock` |
+| `lockfile` | | `package-lock.json` / `poetry.lock` / `uv.lock` / `Cargo.lock` |
 | `sbom` | | CycloneDX JSON |
 | `spdx` | | SPDX 2.x JSON |
 | `images` | | Container image inventory |
@@ -63,7 +63,7 @@ Every result carries the evidence URLs and the `provenance.content_hash` of the 
 | `history-previous-keys` | (empty) | Retired history keys, one per line, from a secret (key rotation) |
 | `history-id` | `default` | Names the cached history, so jobs that watch different things keep separate ones |
 
-**Outputs:** `sarif-file`, `contracts-file`, `inspection-coverage` (`COMPLETE`/`PARTIAL`/`FAILED`, or `NOT_APPLICABLE` when the run inspected no repository) `threshold-breached` (`true` when `fail-on` or the trust policy failed the step) and `history-status` (with `history: on`: `OK` or `EMPTY`), and with `history: on` also `new-findings` (how many detections are new since the last run) and `new-findings-file` (a JSON list of them), and with `notify-webhook` or `notify-issue` also `delivery`.
+**Outputs:** `sarif-file`, `contracts-file`, `inspection-coverage` (`COMPLETE`/`PARTIAL`/`FAILED`, or `NOT_APPLICABLE` when the run inspected no repository) `threshold-breached` (`true` when `fail-on` or the trust policy failed the step) and `history-status` (with `history: on`: `OK` or `EMPTY`), and with `history: on` also `new-findings` (how many detections are new since the last run) and `new-findings-file` (a JSON list of them), and with `notify-webhook` or `notify-issue` also `delivery`. With a trust policy, `policy-outcome` is `PASS`, `VIOLATION` or `INSUFFICIENT_EVIDENCE` (no violation, but something the policy asks about could not be established; see *The policy outcome* in [TRUST_POLICY.md](TRUST_POLICY.md)); with `gate`, it is the worst across the gated files.
 
 The action installs OpenPulse's runtime dependencies from its own checkout with `pip install --require-hashes -r requirements-runtime.lock`, so every package is hash-checked against the reviewed lock, and then OpenPulse itself with `--no-deps`. The install goes into a venv under `$RUNNER_TEMP`, and the action exports that venv's path as `OPENPULSE_BIN`.
 
@@ -102,7 +102,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@<full-commit-sha>
-      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.22.0
+      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.1
         with:
           lockfile: package-lock.json
           history: 'on'
@@ -127,7 +127,7 @@ With `history: on` the action records each run's detections in the kept ledger a
 
 ```yaml
       - id: openpulse
-        uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.22.0
+        uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.1
         with:
           lockfile: package-lock.json
           history: 'on'
@@ -152,7 +152,7 @@ The job summary always has the *New since the last run* section. To be told with
       issues: write           # ONLY for notify-issue: on
     steps:
       - uses: actions/checkout@<full-commit-sha>
-      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.22.0
+      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.1
         with:
           lockfile: package-lock.json
           history: 'on'
@@ -176,6 +176,28 @@ What to expect:
 - Package names and titles come from upstream. In the issue they are shown as code, so an `@name` or `#123` inside them neither notifies nor links. Only http(s) evidence URLs are kept. At most 50 findings are listed per delivery; the rest are counted.
 - GitHub Enterprise Server is not supported for the issue: the token is sent to `api.github.com` only.
 
+## Agent attribution: what a pull request's dependency changes are (v0.24.0, experimental)
+
+For pull requests made by coding agents, the action can write one document that lists each dependency the pull request adds or changes, with its verdicts, trust summary, evidence-contract hashes and the trust policy outcome. When SafeAI's `agent-dependency-routes` document for the same pull request is given, the evidence also names the agents whose dependency routes cover a changed file. Design and fields: [`docs/AGENT_ATTRIBUTION_INTERFACE.md`](AGENT_ATTRIBUTION_INTERFACE.md).
+
+```yaml
+      - uses: IkarusAILabs/OpenPulse@<full-commit-sha>
+        id: openpulse
+        with:
+          lockfile: package-lock.json
+          trust: pull-request          # compares with the base branch's copy
+          change-evidence: 'on'
+          agent-routes: safeai-routes.json   # optional: SafeAI's document for this PR
+      - run: cat "${{ steps.openpulse.outputs.change-evidence-file }}"
+```
+
+- **Experimental (interface 0.1).** The fields may change until both projects have shipped them once.
+- **What is listed:** with `trust: pull-request` the base branch's manifest and lockfile are compared, and only added or changed dependencies are listed. Without it every dependency is listed as added, and the document says so.
+- **SafeAI's document only labels.** It never changes what is checked or listed. A file whose bytes differ from the checkout, or a document for another repository, pull request or head commit, is recorded as refused, with no attribution. A malformed document fails the step.
+- **The pull request context** (repository, number, base and head commit) comes from the workflow event, never from the pull request's files.
+- **Check out the pull request's head commit** when SafeAI's document is given: `actions/checkout` with `ref: ${{ github.event.pull_request.head.sha }}` and `fetch-depth: 0`. By default `actions/checkout` checks out a merge commit. SafeAI records the commit it sees, and OpenPulse compares it with the event's head commit, so a document made on the merge commit is refused as being for another head commit. SafeAI's Action (`agent-routes` input) stops with an error in that case. A combined workflow is in SafeAI's `docs/exports/agent-dependency-routes.md`.
+- **No exit code changes**, and the contracts and SARIF are unchanged.
+
 ## Watching the repositories of your dependencies (v0.21.0)
 
 `observe-repositories: on` records, for each npm and PyPI dependency, the GitHub repository its registry metadata names as its source, in the kept history (`history: on`):
@@ -187,7 +209,7 @@ What to expect:
 - The log counts what was not observed: packages naming no repository, registries or GitHub that gave no answer, and repositories past the limit of 300 per run. A failure records nothing and is never read as a change.
 
 ```yaml
-      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.22.0
+      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.1
         with:
           lockfile: package-lock.json
           history: 'on'
@@ -212,7 +234,7 @@ GitHub is read once per repository. The action passes `github-token` (the job to
 Each is a `warning` result under `openpulse/deprecation` or `openpulse/license-change`, with the registry page as evidence and an evidence contract like any other result. It is a `REVIEW` result, so it fails the step only with `fail-on: review` or `fail-on: affected`. A flag on one release is reported for that release only. The log says how many dependencies were read and names any whose registry gave no answer; other ecosystems are counted, not read. Off by default: an existing workflow stays offline and unchanged.
 
 ```yaml
-      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.22.0
+      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.1
         with:
           lockfile: package-lock.json
           registry-changes: all
@@ -238,7 +260,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.22.0
+      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.1
         with:
           manifest: requirements.txt
           lockfile: poetry.lock
@@ -270,7 +292,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - id: openpulse
-        uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.22.0
+        uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.1
         with:
           gate: requirements.txt poetry.lock
       # ... other steps ...
@@ -297,7 +319,7 @@ jobs:
 Pin the action to a full commit SHA, as `.github/workflows/ci.yml` does for every action it uses:
 
 ```yaml
-- uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.22.0
+- uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.1
 ```
 
 The action pins its own dependencies by SHA too: `actions/setup-python` and `github/codeql-action/upload-sarif`.
@@ -329,7 +351,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.22.0
+      - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.1
         with:
           manifest: requirements.txt
           lockfile: poetry.lock
@@ -365,7 +387,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - id: openpulse
-        uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.22.0
+        uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.1
         with:
           lockfile: package-lock.json
           history: 'on'

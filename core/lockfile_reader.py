@@ -1,7 +1,7 @@
 """Lockfile readers - pinned entries become checkable dependencies.
 
 Three formats, one discipline: package-lock.json (npm v1/v2/v3),
-poetry.lock, and Cargo.lock all normalize into the same dep shapes
+poetry.lock, uv.lock, and Cargo.lock all normalize into the same dep shapes
 the watchlist and SBOM paths use (`{kind: package, package,
 ecosystem, version}`) and feed `core.risk.check.check_dependency`
 without touching matching semantics. A pinned version is REQUIRED:
@@ -349,6 +349,115 @@ def load_nuget_lock_doc(doc: dict[str, Any]) -> tuple[list[dict[str, Any]], list
     return deps, skipped
 
 
+def is_uv_lock_doc(doc: dict[str, Any]) -> bool:
+    """True for a uv.lock: an integer root `version` and uv's own markers.
+
+    Cargo.lock also has an integer root `version` and `[[package]]` tables, so
+    `version` alone would name the wrong format. uv writes the project's
+    `requires-python` at the root, and each package's `source` as a table
+    (`{ registry = ... }`); Cargo writes neither (its `source` is a string).
+    Either marker is enough, so a lock without `requires-python` is still
+    read as uv rather than as a Cargo.lock with every package skipped.
+    """
+    if not isinstance(doc.get("version"), int):
+        return False
+    if isinstance(doc.get("requires-python"), str):
+        return True
+    packages = doc.get("package")
+    return isinstance(packages, list) and any(
+        isinstance(p, dict) and isinstance(p.get("source"), dict) for p in packages
+    )
+
+
+#: The PyPI index as uv records it. A package from any other index (a company
+#: index, a mirror) is skipped: its name on pypi.org may be another project.
+_UV_PYPI_INDEX = "https://pypi.org/simple"
+
+
+def _uv_registry_is_pypi(source: Any) -> bool:
+    url = source.get("registry") if isinstance(source, dict) else None
+    return isinstance(url, str) and url.rstrip("/") == _UV_PYPI_INDEX
+
+
+def _uv_source_kind(source: Any) -> str | None:
+    """The single source key of a uv package (`registry`, `git`, `editable`...)."""
+    if not isinstance(source, dict) or len(source) != 1:
+        return None
+    return next(iter(source))
+
+
+def load_uv_lock_doc(doc: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+    """Validate a parsed uv.lock into pinned PyPI dep entries.
+
+    Same contract as `load_cargo_lock_doc`. Only `registry` sources are
+    checkable: the project itself (`editable`/`virtual`), local `path` and
+    `directory` packages, `git` checkouts and direct `url` archives are real
+    dependencies, but their registry identity would be a guess, so they are
+    skipped and recorded instead. So is a package from an index other than
+    PyPI: the same name on pypi.org may belong to another project.
+    """
+    if not isinstance(doc, dict):
+        raise ValueError("uv.lock must be a mapping")
+    if not is_uv_lock_doc(doc):
+        raise ValueError(
+            "uv.lock needs an integer root `version` and `requires-python` or table sources"
+        )
+    packages = doc.get("package", [])
+    if not isinstance(packages, list):
+        raise ValueError("uv.lock `package` must be a list of tables")
+    deps: list[dict[str, Any]] = []
+    skipped: list[str] = []
+    seen: set[tuple[str, str]] = set()
+    for i, entry in enumerate(packages):
+        if not isinstance(entry, dict):
+            skipped.append(f"package #{i}: not a mapping")
+            continue
+        name = entry.get("name")
+        label = str(name) if name is not None else f"package #{i}"
+        if not name or not isinstance(name, str):
+            skipped.append(f"package #{i}: no name")
+            continue
+        version = entry.get("version")
+        if not isinstance(version, str) or not version:
+            skipped.append(f"`{label}`: no pinned version - skipped, never range-guessed")
+            continue
+        source = entry.get("source")
+        kind = _uv_source_kind(source)
+        if kind is None:
+            skipped.append(
+                f"`{label}`: no usable source - not a registry pin, identity would be a guess"
+            )
+            continue
+        if kind != "registry":
+            skipped.append(
+                f"`{label}`: source `{kind}` is not a registry pin "
+                "(editable/virtual/path/directory/git/url) - identity would be a guess"
+            )
+            continue
+        if not _uv_registry_is_pypi(source):
+            skipped.append(
+                f"`{label}`: registry `{source.get('registry')}` is not PyPI "
+                "- identity would be a guess"
+            )
+            continue
+        key = (name.lower(), version)
+        if key in seen:
+            continue
+        seen.add(key)
+        deps.append(_pinned_dep(name, "PyPI", version))
+    return deps, skipped
+
+
+def _uv_sha256(entry: dict[str, Any]) -> list[str]:
+    """The sha256 hex digests of a uv package's sdist and wheels."""
+    files = [entry.get("sdist"), *(entry.get("wheels") or [])]
+    return [
+        str(f["hash"]).split(":", 1)[1]
+        for f in files
+        if isinstance(f, dict) and str(f.get("hash", "")).startswith("sha256:")
+    ]
+
+
 def _toml_module() -> Any:
     """stdlib tomllib (3.11+); on 3.10 refuse instead of adding a dependency."""
     try:
@@ -397,6 +506,8 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
         raise ValueError(f"lockfile is neither npm JSON nor valid TOML: {e}") from None
     if _has_poetry_lock_version(toml_doc):
         return (*load_poetry_lock_doc(toml_doc), "poetry")
+    if is_uv_lock_doc(toml_doc):
+        return (*load_uv_lock_doc(toml_doc), "uv")
     if isinstance(toml_doc.get("version"), int):
         return (*load_cargo_lock_doc(toml_doc), "cargo")
     raise ValueError(
@@ -440,6 +551,17 @@ def lockfile_digests(path: str) -> LockedDigests:
     try:
         toml_doc = _toml_module().loads(data.decode("utf-8"))
     except Exception:  # not TOML, not UTF-8, or no tomllib (3.10): no digests
+        return out
+    if is_uv_lock_doc(toml_doc):
+        for entry in toml_doc.get("package") or []:
+            if not isinstance(entry, dict):
+                continue
+            name, version = entry.get("name"), entry.get("version")
+            if not _uv_registry_is_pypi(entry.get("source")):
+                continue
+            hashes = _uv_sha256(entry)
+            if isinstance(name, str) and isinstance(version, str) and hashes:
+                out[("PyPI", name, version)] = {"sha256": hashes}
         return out
     if not _has_poetry_lock_version(toml_doc):
         return out

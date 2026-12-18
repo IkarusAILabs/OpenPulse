@@ -49,7 +49,7 @@ What makes the evidence usable:
 **For AI coding agents.** `openpulse mcp` is an [MCP](https://modelcontextprotocol.io) server, so Claude Code, Cursor, Copilot and other clients can ask before they change a dependency:
 
 ```bash
-pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.22.0"
+pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.24.1"
 claude mcp add openpulse -- openpulse mcp      # Claude Code
 ```
 
@@ -91,7 +91,7 @@ permissions:
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with: {persist-credentials: false}
-  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.22.0
+  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.1
     with:
       manifest: requirements.txt
       fail-on: action        # fail only on ACTION/CRITICAL upstream findings
@@ -157,7 +157,7 @@ How OpenPulse answers *"does it affect us?"*:
 
 - **Evidence-gated events.** Every event carries source URLs, announcement and effective dates, and a confidence level (`CONFIRMED`, `CORROBORATED`, `EMERGING`, `UNVERIFIED`). A source counts as official only when its host is on the project's allowlist, and sources sharing a registrable domain count once. `UNVERIFIED` can never produce an `ACTION`.
 - **Identity before impact.** `docker.io/bitnami/redis` and `docker.io/redis` are different projects, so a Bitnami distribution event alerts Bitnami users without false-alarming upstream Redis users. Untrusted identity mappings cap the verdict.
-- **Your exact versions.** Watchlists, CycloneDX and SPDX SBOMs, image lists, `package-lock.json`, `poetry.lock` and `Cargo.lock`, `requirements.txt` and its variants (`requirements-dev.txt`, `requirements/*.txt`, `constraints.txt`, in repositories), `pyproject.toml`, `pom.xml`, `go.mod`, `Cargo.toml`, and whole GitHub repositories (commit- and blob-pinned, with stated inspection coverage) all go through one verdict engine.
+- **Your exact versions.** Watchlists, CycloneDX and SPDX SBOMs, image lists, `package-lock.json`, `poetry.lock`, `uv.lock` and `Cargo.lock`, `requirements.txt` and its variants (`requirements-dev.txt`, `requirements/*.txt`, `constraints.txt`, in repositories), `pyproject.toml`, `pom.xml`, `go.mod`, `Cargo.toml`, and whole GitHub repositories (commit- and blob-pinned, with stated inspection coverage) all go through one verdict engine.
 - **Early warning.** `digest` and `warnings` list upcoming deadlines; scheduled `check --webhook` posts each new alert once, with retries and signed posts ([`docs/SCHEDULED_CHECKS.md`](docs/SCHEDULED_CHECKS.md)). A detection ledger records when OpenPulse first saw each change, so lead time can be measured. With a history key the ledger is tamper-evident ([`docs/KEYED_INTEGRITY.md`](docs/KEYED_INTEGRITY.md)).
 - **Discovery.** `openpulse discover` probes the repositories and images your files name, and `observe` and `sweep` diff registry observations, turning moves, archives and removed tags into events.
 
@@ -203,6 +203,22 @@ The full list, including what an attacker with write access to local history can
 - **Quality:** more than 2,100 offline tests (count reported by CI), `ruff` clean, CI on Linux and Windows with CodeQL, pip-audit, a lock-drift check, a deterministic SBOM and a secret tripwire. Every install is hash-checked against complete locks.
 
 ## What's new
+
+**v0.24.1:** in the change evidence, a file SafeAI lists that `attest` did not read (such as `package.json` beside its lockfile) is `not_compared`, no longer `only_safeai`; the first end-to-end run with SafeAI is recorded as a test.
+
+**v0.24.0 "Attributed Changes":** what an agent's pull request changed in your dependencies, as evidence SafeAI can read (experimental).
+
+- **One document per pull request:** `attest --change-evidence` lists each added or changed dependency with its verdicts, trust summary, contract hashes and the policy outcome.
+- **Attribution with SafeAI:** given SafeAI's routes document, it names the agents whose dependency routes cover a changed file. That document never changes what is checked, and a stale or foreign one is refused.
+- **In the Action:** `change-evidence: on`, `agent-routes`, and the output `change-evidence-file`.
+- **Versioned schemas:** `schemas/agent-interface/v0.1/`, the same in SafeAI.
+
+**v0.23.0 "Not Established":** a policy run says when it could not tell.
+
+- **A third outcome:** `gate`, `check --policy` and `attest --policy` end with `policy outcome: PASS`, `VIOLATION` or `INSUFFICIENT_EVIDENCE`, and name each thing not established by reason (a source that did not answer, a spent budget, an ecosystem the checks do not cover, an unreadable file).
+- **No overstated pass:** the gate no longer counts a Composer, NuGet or Cargo package as checked when no trust or digest check exists for it.
+- **Opt-in exit code:** `--exit-insufficient 3` lets CI tell "could not establish" from a violation. Without it, no exit code changes.
+- **Everywhere it is reported:** SARIF notes, the job summary, gate receipt 1.1 and the Action's `policy-outcome` output.
 
 **v0.22.0 "Kept Associations":** an association is kept until a verified mapping says otherwise.
 

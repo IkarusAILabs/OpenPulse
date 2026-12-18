@@ -31,6 +31,8 @@ KEYS = {
     "base",
     "counts",
     "violations",
+    "outcome",
+    "insufficient",
 }
 
 
@@ -91,7 +93,7 @@ def test_a_passing_gate_records_every_input_by_hash(repo):
     assert result.exit_code == 0, result.output
     receipt = _receipt()
     assert set(receipt) == KEYS
-    assert receipt["receipt_version"] == "1.0"
+    assert receipt["receipt_version"] == "1.1"
     assert receipt["tool"] == {"name": "openpulse", "version": openpulse_version()}
     assert (receipt["decision"], receipt["exit_code"]) == ("passed", 0)
     assert receipt["files"] == [
@@ -109,8 +111,10 @@ def test_a_passing_gate_records_every_input_by_hash(repo):
         "added_or_changed": 1,
         "violations": 0,
         "unchecked": 0,
+        "not_established": 0,
     }
     assert receipt["violations"] == []
+    assert (receipt["outcome"], receipt["insufficient"]) == ("PASS", [])
     assert datetime.strptime(receipt["created_at"], "%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -148,6 +152,11 @@ def test_an_unreadable_file_is_an_error_receipt(repo):
     assert (receipt["decision"], receipt["exit_code"]) == ("error", 2)
     statuses = {f["path"]: f["status"] for f in receipt["files"]}
     assert statuses == {"requirements.txt": "gated", "package-lock.json": "unreadable"}
+    # A4: an unread file is evidence the gate could not establish, never a pass.
+    assert receipt["outcome"] == "INSUFFICIENT_EVIDENCE"
+    assert [(i["reason"], i["dependency"]) for i in receipt["insufficient"]] == [
+        ("file_unreadable", "package-lock.json")
+    ]
 
 
 def test_an_unchecked_prohibited_check_is_counted(repo, monkeypatch):
@@ -159,6 +168,21 @@ def test_an_unchecked_prohibited_check_is_counted(repo, monkeypatch):
     assert receipt["counts"]["unchecked"] == 1 and receipt["counts"]["violations"] == 0
     assert receipt["violations"][0]["condition"] == "unchecked confirmed_malicious"
     assert receipt["violations"][0]["status"] == "NOT_PERFORMED"
+    # A4: still exit 1 as before, but the outcome says what it is: not established.
+    assert receipt["outcome"] == "INSUFFICIENT_EVIDENCE"
+    assert receipt["counts"]["not_established"] == 1
+    assert receipt["insufficient"] == [
+        {
+            "reason": "check_not_run",
+            "condition": "confirmed_malicious",
+            "check": "malicious",
+            "dependency": "PyPI:flask==3.0.3",
+            "counted": True,
+        }
+    ]
+    assert "policy outcome: INSUFFICIENT_EVIDENCE (1 not established: 1 check_not_run)" in (
+        result.output
+    )
 
 
 def test_a_missing_file_is_recorded_as_missing(repo):

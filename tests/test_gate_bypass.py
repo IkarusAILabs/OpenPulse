@@ -179,6 +179,18 @@ def test_limit_unreachable_sources_never_block(tmp_path, monkeypatch):
     assert _attest("--manifest", head, "--policy", policy).exit_code == 0
 
 
+def test_limit_a_package_with_no_check_for_its_ecosystem_is_reported_not_checked(tmp_path):
+    """Phase 16 A4: Composer and Cargo have no trust or digest check. The gate
+    passes them (no exit-code change), but never counts them as checked, and
+    the outcome says INSUFFICIENT_EVIDENCE (docs/INSUFFICIENT_EVIDENCE.md)."""
+    lock = ROOT / "data/fixtures/lockfiles/composer.lock"
+    policy = _policy(tmp_path, {"version": 1, "prohibit": ["digest_mismatch"]})
+    result = CliRunner().invoke(cli, ["gate", str(lock), "--policy", policy])
+    assert result.exit_code == 0, result.output
+    assert "0 checked, 3 not covered by the policy's checks" in result.output
+    assert "policy outcome: INSUFFICIENT_EVIDENCE" in result.output
+
+
 def test_limit_a_dependency_outside_the_files_is_invisible(tmp_path):
     """`pip install evil-pkg` in a build script never reaches the gate's inputs."""
     head = _write(tmp_path / "requirements.txt", "django==4.2\n")

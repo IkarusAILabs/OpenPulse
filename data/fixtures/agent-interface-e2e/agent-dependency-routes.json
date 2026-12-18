@@ -1,0 +1,38 @@
+{
+  "agents": [
+    {
+      "agent_id": "agent-ea4ac20be42c",
+      "route_status": "observed",
+      "routes": [
+        "manifest:package-lock.json",
+        "manifest:package.json",
+        "npm:install"
+      ]
+    }
+  ],
+  "base_commit": "1932d4faf3a790136214aa5df096e29e07caadc6",
+  "changed_dependency_files": [
+    {
+      "base_sha256": "78100d623139f51a5c0c7254972f519381a4b63449cc43b9b1194153d758dbbb",
+      "head_sha256": "7b139a8b49d32af44ba8e9cd5aee01381985541a1f09602d60d7a9a9aaaf8d43",
+      "path": "package-lock.json"
+    },
+    {
+      "base_sha256": "805d55153870a7cfd36a9b1bc7319ba46e3579a8abfaf5f35000431206e32efe",
+      "head_sha256": "28023f33c34e631869ea8d9995448d7dde2f1cedd636e4672c977a72aedef9b9",
+      "path": "package.json"
+    }
+  ],
+  "document": "safeai.agent-dependency-routes",
+  "head_commit": "97a59c7dec1cab76bffb1a7c562f3f77c046838b",
+  "pull_request": 2462,
+  "repository": "actions/checkout",
+  "safeai_manifest_digest": "sha256:d5a9481a48a6d52fa0bf5e222f0e7a02a57c7365b0aa8c83a18f2f6546ad5dbb",
+  "unknowns": [
+    {
+      "field": "agents[0].routes",
+      "reason": "tool:bash: a shell grant; dependency authority through it is not inferred beyond the routes listed"
+    }
+  ],
+  "version": "0.1"
+}

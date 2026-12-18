@@ -1,0 +1,39 @@
+# Synthetic uv.lock fixture: two registry pins, the project itself, a git
+# checkout, a local path package and one entry without a version.
+version = 1
+revision = 2
+requires-python = ">=3.11"
+
+[[package]]
+name = "celery"
+version = "5.4.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/celery-5.4.0.tar.gz", hash = "sha256:6b8d3abd53ab2d8e6b1c1bc3dd5fcab6bd740b199c2b5ad4a4b4b2263f2bd99a", size = 1 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/celery-5.4.0-py3-none-any.whl", hash = "sha256:6b8d3abd53ab2d8e6b1c1bc3dd5fcab6bd740b199c2b5ad4a4b0b2263f2bd99a", size = 1 },
+]
+
+[[package]]
+name = "django"
+version = "4.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/django-4.2.tar.gz", hash = "sha256:0000000000000000000000000000000000000000000000000000000000000000", size = 1 }
+
+[[package]]
+name = "example-app"
+version = "0.1.0"
+source = { editable = "." }
+
+[[package]]
+name = "forked-lib"
+version = "1.0.0"
+source = { git = "https://github.com/example/forked-lib?rev=main#0123456789abcdef0123456789abcdef01234567" }
+
+[[package]]
+name = "local-helper"
+version = "0.2.0"
+source = { directory = "../local-helper" }
+
+[[package]]
+name = "requests"
+source = { registry = "https://pypi.org/simple" }

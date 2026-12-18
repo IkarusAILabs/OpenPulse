@@ -1,0 +1,5 @@
+# The packets quote third-party READMEs and advisories; they are archived
+# on Zenodo with the ratings, not kept in git (README.md, "Ratings").
+packets*
+raw.jsonl.gz
+sheet-*.csv

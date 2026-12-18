@@ -174,4 +174,17 @@ paper.
 
 ## Amendment log
 
-_None yet._
+**1. 2026-12-10, before any rating: the independent rater may rate a
+subsample.** RATING_GUIDE.md asks for two raters per item, at least one
+not the author. An independent rater may now rate either every item or a
+random 40% of each task (and, in Task B, of each arm: matched and
+unmatched), drawn with the frozen seed after every other draw, so the
+items and their order are unchanged (`subsample` in
+`data/rating/items.jsonl`: Task A 83 of 208, Task B 79 of 197). The
+author rates every item. Where the independent rater takes the
+subsample, Cohen's κ and the proportions the paper reports as validated
+come from the doubly rated items only, with Wilson 95% intervals; the
+author's ratings of the other items are reported as the author's, as a
+consistency check (§6), never as independent. The paper says which
+option the rater took. *Reason:* a volunteer's time; a fixed random
+subsample keeps the estimate unbiased at the cost of wider intervals.

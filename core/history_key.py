@@ -94,9 +94,16 @@ def parse_key(text: str) -> HistoryKey:
 
 
 def generate_key() -> tuple[str, str]:
-    """(base64 key text, key_id) for a fresh 32-byte key. Writes nothing."""
+    """(base64 key text, key_id) for a fresh 32-byte key. Writes nothing.
+
+    URL-safe base64: no `/` or `+`. A standard-alphabet key starts with `/`
+    about once in 64, and Git Bash on Windows (the GitHub Actions `bash`
+    shell there) rewrites an environment value that starts with `/` into a
+    Windows path before OpenPulse sees it, so the key stops parsing.
+    `parse_key` accepts both alphabets, so earlier keys still work.
+    """
     secret = secrets.token_bytes(MIN_KEY_BYTES)
-    return base64.b64encode(secret).decode("ascii"), key_id_for(secret)
+    return base64.urlsafe_b64encode(secret).decode("ascii"), key_id_for(secret)
 
 
 def _inside(path: Path, root: Path) -> bool:

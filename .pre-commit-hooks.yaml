@@ -11,4 +11,4 @@
   entry: openpulse gate --base-ref HEAD
   language: python
   pass_filenames: true
-  files: (^|/)(requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|package-lock\.json|Cargo\.(toml|lock)|go\.mod|pom\.xml)$
+  files: (^|/)(requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|uv\.lock|package-lock\.json|Cargo\.(toml|lock)|go\.mod|pom\.xml)$

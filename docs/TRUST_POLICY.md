@@ -66,6 +66,32 @@ Each condition is one trust check reaching one status. The labels come from the 
 - **When it fails:** a violation prints `policy: PROHIBITED <condition>: <ecosystem>:<name>==<version>` with the check's fixed statement. The run exits 1 **after** every output is written (contracts, SARIF, DefectDojo, digest, webhook), alongside `--fail-on`.
 - **Model-free:** the same files and the same source answers give the same decision.
 
+### The policy outcome (v0.23.0, Phase 16 A4)
+
+`openpulse gate`, `check --policy` and `attest --policy` end with one line naming the outcome:
+
+| Outcome | Meaning |
+|---|---|
+| `PASS` | Every check the policy asks about ran for every dependency it applies to, and none holds |
+| `VIOLATION` | A prohibited condition holds (also when other checks did not run) |
+| `INSUFFICIENT_EVIDENCE` | No violation, but something the policy asks about could not be established |
+
+`policy outcome: INSUFFICIENT_EVIDENCE (3 not established: 2 check_not_run, 1 ecosystem_not_covered)` names what could not be established, by reason:
+
+| Reason | When | Changes the outcome |
+|---|---|---|
+| `check_not_run` | A prohibited check applied and its source did not answer | Yes |
+| `budget_spent` | The lookup budget ran out before the check | Yes |
+| `ecosystem_not_covered` | The policy has a rule for a package whose ecosystem has no trust or digest check (every ecosystem except PyPI and npm today) | Yes |
+| `file_unreadable` | A named file could not be read | Yes |
+| `entry_unpinned` | An entry is not exactly pinned | No (listed only) |
+
+**No exit code changes by default.** `check_not_run` and `budget_spent` fail the gate as before (unless `unchecked: pass`) and never fail `check` or `attest`; `file_unreadable` exits 2 as before; and `ecosystem_not_covered` is reported without failing, so PHP, .NET and Rust gates do not start failing.
+
+**`--exit-insufficient N`** (on `gate`, `check` and `attest`, off by default) exits `N` when the outcome is `INSUFFICIENT_EVIDENCE`, so CI can tell "could not establish" from a violation without reading the output. 3 is suggested; 0 and 2 are refused. It applies whatever the reason, including `ecosystem_not_covered` and an `unchecked: pass` policy. Everything that exits 1 still exits 1 first: a violation, a breached `--fail-on`, failed coverage. A file the gate cannot read still exits 2. The gate's receipt then records `decision: failed` with `exit_code` N. Every existing output line stays as it was, except one: the pass line no longer counts such a package as checked, for example `gate: passed (5 dependencies; 0 checked, 5 not covered by the policy's checks)`. The design is in [`docs/INSUFFICIENT_EVIDENCE.md`](INSUFFICIENT_EVIDENCE.md).
+
+**Where it shows up:** `attest --sarif` adds one `note` per item under `openpulse/policy/insufficient-evidence` (never an error) and records `policy_outcome` in the run's properties; the job summary has a *Trust policy outcome* line and a *Trust policy: not established* table; the GitHub Action has the output `policy-outcome`. The evidence contract and the MCP tools do not carry it yet.
+
 ## Before install: `openpulse gate`
 
 `openpulse gate FILE...` applies the policy to dependency files on their own (track T, T-E2, v0.15.0). It needs no events, because it checks trust, not upstream changes. Run it where dependencies enter, before anything is installed:
@@ -95,7 +121,7 @@ The gate judges files as they are when it runs. `--receipt receipt.json` records
 openpulse gate requirements.txt poetry.lock --base-ref origin/main --receipt gate-receipt.json
 ```
 
-A receipt is a JSON document (`receipt_version` `1.0`) with a fixed set of fields:
+A receipt is a JSON document (`receipt_version` `1.1`; 1.0 before v0.23.0) with a fixed set of fields:
 
 | Field | Meaning |
 |---|---|
@@ -105,7 +131,9 @@ A receipt is a JSON document (`receipt_version` `1.0`) with a fixed set of field
 | `files` | every named file: `path` (normalised, forward slashes), `sha256`, and `status` `gated`, `unreadable` or `missing` |
 | `policy`, `private_names` | path and SHA-256 of the policy and private-name list used, or `null` |
 | `base` | `{"ref": ...}`, `{"files": [{path, sha256}]}`, or `null` without a base |
-| `counts` | dependencies read, added or changed (`null` without a base), violations, unchecked checks |
+| `counts` | dependencies read, added or changed (`null` without a base), violations, unchecked checks, and items not established that change the outcome (`not_established`, 1.1) |
+| `outcome` | `PASS`, `VIOLATION` or `INSUFFICIENT_EVIDENCE` (1.1; `null` without a policy) |
+| `insufficient` | what could not be established (1.1): `reason`, `condition`, `check`, `dependency` label and `counted`, never a statement |
 | `violations` | each violation's `condition`, `check`, `status` and `dependency` label |
 
 - **Hashed once, judged once:** each file is hashed before it is read and again after. A file that changed in between is an error (exit 2), so a receipt never names bytes the gate did not judge.
@@ -180,7 +208,7 @@ repos:
       - id: openpulse-gate
 ```
 
-- **What it runs:** `openpulse gate --base-ref HEAD` on the staged files named `requirements*.txt`, `pyproject.toml`, `poetry.lock`, `package-lock.json`, `Cargo.toml`, `Cargo.lock`, `go.mod` or `pom.xml`. A commit that touches none of them does not run it.
+- **What it runs:** `openpulse gate --base-ref HEAD` on the staged files named `requirements*.txt`, `pyproject.toml`, `poetry.lock`, `uv.lock`, `package-lock.json`, `Cargo.toml`, `Cargo.lock`, `go.mod` or `pom.xml`. A commit that touches none of them does not run it.
 - **What it compares:** pre-commit hides unstaged changes while hooks run, so the gate sees the commit being made and checks only the dependencies it adds or changes.
 - **Settings:** the policy and the private-name list are read from `.openpulse/policy.yml` and `.openpulse/private-packages.txt` at the repository root. Without a policy the hook passes.
 - **Install:** pre-commit installs OpenPulse into its own environment (`language: python`). The trust checks query public sources; a prohibited check that does not get an answer fails the hook unless the policy says `unchecked: pass` (see "How a run decides").

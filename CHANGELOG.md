@@ -2,6 +2,62 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
+## Unreleased
+
+### Added
+
+- **`uv.lock` is read (part of #386; #393, thanks @iannini25).** uv's lockfile joins `package-lock.json`, `poetry.lock` and `Cargo.lock`: each package pinned from PyPI becomes a checkable dependency, with its sdist and wheel sha256 digests for the gate's digest check. The project itself (`editable`, `virtual`), `path`, `directory`, `git` and `url` sources, and packages from any index other than `https://pypi.org/simple` (a company index or a mirror, whose names on pypi.org may be other projects) are skipped, each with its reason. A uv.lock is recognised by its `requires-python` or its table-valued `source`, so it is never read as a Cargo.lock. A repository whose only lockfile is `uv.lock` now inspects COMPLETE, and the pre-commit hook gates `uv.lock`.
+
+### Fixed
+
+- **History keys work on Windows runners whatever their first character.** Git Bash, the `bash` shell on GitHub's Windows runners, rewrites an environment value that starts with `/` into a Windows path before a program sees it. A standard-base64 key starts with `/` about once in 64, so such a key failed with "history key is not base64" (it failed `main`'s CI once). `openpulse history-key generate` now prints URL-safe base64 (no `/` or `+`), and the Action sets `MSYS2_ENV_CONV_EXCL` for the key variables, so keys already stored as secrets keep working too. Existing keys need no change: both alphabets are accepted, and the key id is the same.
+
+## 0.24.1 — 2026-12-09
+
+A patch for the experimental agent attribution interface (v0.24.0), found by its first end-to-end run with SafeAI's exporter. No verdict, exit code, schema or evidence-contract change; no upgrade notes.
+
+### Added
+
+- **The agent interface's first end-to-end run, recorded (Phase 16 item A3).** SafeAI's real `safeai manifest agent-routes` output for a real dependency change (`actions/checkout` pull request 2462; the agent configuration added for the run) was fed to `attest --agent-routes`. The documents both sides wrote are kept byte for byte in `data/fixtures/agent-interface-e2e/` with a README on how they were made, and `tests/test_agent_interface_recorded.py` holds them to the strict reader and the v0.1 schemas. The run is what found the `only_safeai` labelling of `package.json` fixed below.
+
+### Fixed
+
+- **Change evidence: a file SafeAI listed that was not an input to the run is `not_compared`, not `only_safeai` (Phase 16 item A3).** `only_safeai` said OpenPulse found no change in a file it never read. In the first end-to-end run with SafeAI's `safeai manifest agent-routes`, every npm pull request that touched `package.json` would have shown it, since SafeAI lists `package.json` and `attest` reads only the lockfile. Such files are now `not_compared` and named in one `unknowns` entry; `only_safeai` keeps its meaning for an input compared with its base and found unchanged. Schemas unchanged (the value was already in the enum).
+- **`docs/AGENT_ATTRIBUTION_INTERFACE.md` example.** The `attest` command now includes `--event`, without which `attest` refuses to run, and the SafeAI command's line break is restored.
+
+## 0.24.0 "Attributed Changes" — 2026-12-07
+
+Phase 16 (2027 alignment), item A3: the agent-to-dependency attribution interface with SafeAI, experimental (interface 0.1). For a pull request, `attest --change-evidence` (and the Action's `change-evidence`) writes one document listing each dependency the pull request adds or changes, with its verdicts, trust summary, evidence-contract hashes and the trust policy outcome. Given SafeAI's `agent-dependency-routes` document for the same pull request, it also names the agents whose dependency routes cover a changed file. SafeAI's document only labels the evidence: it never changes what is checked, and a stale or foreign one is refused. Two versioned JSON Schemas (`schemas/agent-interface/v0.1/`) define both documents. No verdict, exit code or evidence-contract change. Also: the comparators CI job no longer fails on Maven Central rate limits.
+
+### Added
+
+- **Schemas for the agent-to-dependency attribution interface, v0.1 (Phase 16 item A3, experimental).** `schemas/agent-interface/v0.1/` holds the JSON Schemas (draft 2020-12) for the two documents in `docs/AGENT_ATTRIBUTION_INTERFACE.md`: SafeAI's `agent-dependency-routes` (which agent held which dependency route in a pull request) and OpenPulse's `dependency-change-evidence` (verdicts, trust summary, evidence-contract hashes and the policy outcome for each added or changed dependency). Examples are in `examples/`. Paths and routes refuse `..` and absolute paths; every hash is a fixed-format SHA-256. The verdict, coverage and trust-summary vocabularies are pinned to evidence contract 2.4, and the policy vocabulary to `core/policy_outcome.py`, by tests.
+- **A strict reader for SafeAI's routes document (Phase 16 item A3, step 2).** `core/agent_interface.py` reads `safeai.agent-dependency-routes` 0.1: at most 4 MiB, UTF-8 JSON without duplicate keys or `NaN`, every field checked as the schema defines it (without `jsonschema`, which is not a runtime dependency), and any other version refused by name. `verify_checkout` refuses a document whose files are not the checkout's bytes (a stale or foreign document), and never follows a path out of the checkout. A test holds the reader to the published schema: across 473 mutations of the example, it accepts exactly what the schema accepts. No command uses it yet.
+- **The builder for OpenPulse's evidence document (Phase 16 item A3, step 3).** `build_change_evidence` lists each added or changed dependency (versus the base files, or every one as added when there is no base, which it says) with its relationships, trust summary (null, never clean, when trust checks did not run) and evidence-contract hashes, plus the policy outcome. Per file, it states whether SafeAI's list agrees (`match`, `only_openpulse`, `only_safeai`, `not_compared`). A routes document whose files differ from the checkout, or that is for another repository, pull request or head commit, is refused: no attribution, and the reason is recorded. SafeAI's document never changes which dependencies are listed.
+- **`attest --change-evidence` and the Action's `change-evidence` (Phase 16 item A3, step 4; experimental).** `attest --change-evidence PATH` writes the dependency-change-evidence document for the run; `--agent-routes` gives SafeAI's document, and `--repository`, `--pull-request`, `--base-commit` and `--head-commit` the pull request context. A malformed or unknown-version routes document stops the run before any output; a stale or foreign one is recorded as refused, with a line on stderr. Paths must be repository-relative (run from the repository root). The Action gains the inputs `change-evidence` (off by default) and `agent-routes`, takes the pull request context from the event, and exposes `change-evidence-file`. Compare with the base branch by combining it with `trust: pull-request`. No exit code, contract or SARIF change.
+
+### Fixed
+
+- **The comparators CI job no longer fails on Maven Central rate limits (#379).** `evaluation/comparators/maven/fetch.py` retries HTTP 429, server errors and dropped connections (up to five attempts, honouring `Retry-After`, capped at 60 s), and CI caches the pinned jar by its SHA-256. The jar is still verified by hash whatever arrives.
+
+## 0.23.0 "Not Established" — 2026-12-07
+
+Phase 16 (2027 alignment), item A4. A trust-policy run has three answers, not two: a violation, a pass, or `INSUFFICIENT_EVIDENCE` when something the policy asks about could not be established. `openpulse gate`, `check --policy` and `attest --policy` name the outcome and say why, by reason; SARIF, the job summary, the gate receipt and the GitHub Action carry it. The gate no longer counts a Composer, NuGet or Cargo package as checked when no check exists for it. No exit code changes unless you opt in with `--exit-insufficient`, no verdict changes, and no contract version change.
+
+### Added
+
+- **The gate names a third outcome: insufficient evidence (Phase 16 item A4).** `openpulse gate` used to answer "no violation" or "violation", although sometimes it could establish neither. It now ends with `policy outcome: PASS`, `VIOLATION` or `INSUFFICIENT_EVIDENCE`, with what could not be established counted by reason (`check_not_run`, `budget_spent`, `ecosystem_not_covered`, `file_unreadable`; unpinned entries are listed but do not change it). The gate receipt records the same as `outcome` and `insufficient`, by reason and dependency label only (`receipt_version` 1.1; `--verify-receipt` reads 1.0 and 1.1). Design: `docs/INSUFFICIENT_EVIDENCE.md`. `check --policy` and `attest --policy` print the same line.
+- **The policy outcome in SARIF, the job summary and the Action.** `attest --sarif` adds one `note` per item not established under `openpulse/policy/insufficient-evidence` (never an error, never part of a verdict) and records `policy_outcome` in the run's properties. The job summary gains a "Trust policy outcome" line and a "Trust policy: not established" table. The Action gains the output `policy-outcome` (`PASS`, `VIOLATION`, `INSUFFICIENT_EVIDENCE`, or empty without a policy), from `attest` or, with `gate`, the worst outcome across the gated files. `threshold-breached` is unchanged.
+- **`--exit-insufficient N` (opt-in).** On `gate`, `check` and `attest`: exit `N` (3 is suggested; 0 and 2 are refused) when the policy outcome is `INSUFFICIENT_EVIDENCE`, so CI can branch on "could not establish" without parsing text. A violation, a breached `--fail-on` and failed coverage still exit 1 first, and an unreadable file still exits 2.
+
+### Fixed
+
+- **The gate no longer counts a package as checked when no check exists for it.** Trust and digest checks exist for PyPI and npm only, but `openpulse gate composer.lock Cargo.lock` with a policy reported `gate: passed (5 dependencies, 5 checked, no violation)`. It now says `0 checked, 5 not covered by the policy's checks`, and the outcome is `INSUFFICIENT_EVIDENCE`. The exit code stays 0, so PHP, .NET and Rust gates do not start failing.
+
+### Upgrade notes
+
+- **No exit code changes.** Every existing gate line is unchanged except the pass line in the case above, and one `policy outcome:` line is added on stderr, also by `check --policy` and `attest --policy`. A script that parses a receipt's exact key set or `receipt_version` `1.0` sees two new keys and `1.1`.
+
 ## 0.22.0 "Kept Associations" — 2026-11-29
 
 A correctness release. An association is no longer removed on the strength of an identity mapping nobody verified: a heuristic, REVIEW_REQUIRED or UNVERIFIED mapping now leaves the result undetermined (RELATED) instead of clearing it, as TR-2026-01 §5.3 specifies. This changes verdicts; see Upgrade notes. Agent and MCP answers now name the cause behind every verdict. The research-readiness package (`research/`) lands on `main` with a CI job that regenerates every result and fails on any difference. No contract version change.

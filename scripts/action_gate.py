@@ -26,6 +26,7 @@ checked in full. Exit 0 when the gate ran (``threshold-breached`` in
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -123,6 +124,20 @@ def run(
     return 0, 1 in codes
 
 
+def policy_outcome(receipt_dir: str) -> str:
+    """The worst policy outcome across the receipts (A4), or "" without one."""
+    rank = {"PASS": 0, "INSUFFICIENT_EVIDENCE": 1, "VIOLATION": 2}
+    found = ""
+    for path in sorted(Path(receipt_dir).glob("receipt-*.json")):
+        try:
+            outcome = json.loads(path.read_text(encoding="utf-8")).get("outcome")
+        except (OSError, ValueError):
+            continue
+        if outcome in rank and rank[outcome] >= rank.get(found, -1):
+            found = outcome
+    return found
+
+
 def main() -> int:
     sys.stdout.reconfigure(line_buffering=True)  # notices in order with the gate's stderr
     files = os.environ.get("IN_GATE", "").split()
@@ -147,6 +162,7 @@ def main() -> int:
         with open(output, "a", encoding="utf-8") as fh:
             fh.write(f"threshold-breached={'true' if breached else 'false'}\n")
             fh.write(f"receipts={receipts}\n")
+            fh.write(f"policy-outcome={policy_outcome(receipts)}\n")
     return code
 
 

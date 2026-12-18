@@ -49,6 +49,7 @@ def test_the_entry_point_is_the_installed_cli():
         "services/api/requirements.txt",
         "pyproject.toml",
         "poetry.lock",
+        "services/api/uv.lock",
         "web/package-lock.json",
         "Cargo.toml",
         "Cargo.lock",

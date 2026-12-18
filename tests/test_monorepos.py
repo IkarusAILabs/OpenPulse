@@ -184,20 +184,21 @@ def test_poetry_projects_in_subdirectories_are_read(monkeypatch):
     assert [(n, v) for n, v, _p in _found(inspection)] == [("django", "4.2")]
 
 
-def test_uv_projects_in_subdirectories_are_listed_as_not_inspected(monkeypatch):
+def test_uv_projects_in_subdirectories_are_read(monkeypatch):
     inspection = _inspect(
         monkeypatch,
         {
             "services/api/pyproject.toml": '[project]\nname = "api"\ndependencies = []\n',
-            "services/api/uv.lock": "version = 1\n",
+            "services/api/uv.lock": (
+                'version = 1\nrequires-python = ">=3.11"\n\n'
+                '[[package]]\nname = "requests"\nversion = "2.32.0"\n'
+                'source = { registry = "https://pypi.org/simple" }\n'
+            ),
         },
     )
 
-    assert inspection.coverage == COVERAGE_PARTIAL
-    assert any(
-        r.startswith("services/api/uv.lock: dependency file not supported")
-        for r in (inspection.coverage_reasons)
-    )
+    assert not any(r.startswith("services/api/uv.lock") for r in inspection.coverage_reasons)
+    assert "requests" in {d["package"] for d in inspection.dependencies}
 
 
 # ---------------------------------------------------------------------------
