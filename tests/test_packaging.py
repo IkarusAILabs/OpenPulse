@@ -17,7 +17,9 @@ def test_explicit_package_list_matches_the_code_tree():
     """The explicit list exists only so data dirs can ship; it must never
     drop a code package a future PR adds."""
     code = set(
-        find_packages(include=["core*", "collectors*", "analyzers*", "cli*", "reports*"])
+        find_packages(
+            include=["core*", "collectors*", "analyzers*", "cli*", "reports*", "community_watch*"]
+        )
     )
     listed = set(_SETUPTOOLS["packages"]) - _DATA_PACKAGES
     assert listed == code, {"missing": code - listed, "stale": listed - code}

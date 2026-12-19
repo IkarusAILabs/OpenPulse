@@ -26,6 +26,7 @@ packages = [
   "analyzers", "analyzers.activity", "analyzers.distribution", "analyzers.license",
   "analyzers.lifecycle", "analyzers.security", "analyzers.support",
   "cli",
+  "community_watch",
   "collectors", "collectors.cve", "collectors.endoflife", "collectors.github",
   "collectors.kev", "collectors.nvd", "collectors.osv", "collectors.registries",
   "core", "core.detections", "core.entities", "core.events", "core.evidence",
