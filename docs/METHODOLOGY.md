@@ -520,9 +520,10 @@ holds inside a file: a manifest that declares dependencies but yields
 none must refuse or record skips, never return a silent empty set
 (the namespaced pom.xml regression, #112).
 
-Files OpenPulse recognises but cannot read (`yarn.lock`, `pnpm-lock.yaml`,
-`uv.lock`, `Pipfile.lock`, a `package.json` without its lockfile, ...)
-are listed as not inspected, so coverage is PARTIAL (v0.16.0 S1).
+Files OpenPulse recognises but cannot read, such as `bun.lock` and
+`gradle.lockfile`, are listed as not inspected, so coverage is PARTIAL
+(v0.16.0 S1). A `Pipfile` is also listed unless a `Pipfile.lock` in the
+same directory covers it.
 Requirements variants (`requirements-*.txt`, `requirements_*.txt`,
 `constraints*.txt`, any `.txt` in a `requirements/` directory) are read
 with the requirements parser (v0.18.0 S2). A `-r` or `-c` include pulls
@@ -554,10 +555,11 @@ today that needs `--fail-on-partial`.
 Monorepos (v0.18.0 S5): every member is found and read, or listed as not
 inspected. `packages/`, the conventional monorepo directory, is searched;
 only NuGet's restore folder under it (`packages/<Id>.<version>/`) is
-skipped. An npm workspace member's `package.json` is covered by the
-`package-lock.json` of the workspace that lists it; a `package.json` no
-read lockfile lists is not inspected. pnpm workspaces and uv projects
-are listed as not inspected (their lockfiles are not read yet). A Cargo
+skipped. A `package-lock.json` or `pnpm-lock.yaml` covers the `package.json`
+in the same directory. An npm workspace's `package-lock.json` also covers
+the members it lists. A `package.json` with neither form of coverage is
+listed as not inspected. OpenPulse reads `uv.lock` and `Pipfile.lock`
+wherever it finds them in the search scope. A Cargo
 workspace root is read (`[workspace.dependencies]`, or a note for a
 virtual manifest that declares none), as are its members and Cargo.lock.
 Poetry projects, Go modules and Maven modules in subdirectories are read
