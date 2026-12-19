@@ -1,7 +1,7 @@
 # SBOM lifecycle fields: support level and end of support (design note)
 
 **Status: design note, 2026-12-12 (Phase 16 item A6, issue #388). No code until this note is approved.**
-Proposed, not approved. Field names and versions were checked against the specification text and JSON schemas on 2026-12-12; see [Sources](#sources).
+Proposed, not approved. Revised 2026-12-15 in #404 (active support versus EOL). Field names and versions were checked against the specification text and JSON schemas on 2026-12-12; see [Sources](#sources).
 
 This note maps the lifecycle and support facts OpenPulse already produces onto CycloneDX and SPDX, explains how `UNKNOWN` is kept from reading as "supported", and says where the mapping should live in OpenPulse. It is a field mapping, not legal or compliance advice. OpenPulse makes no compliance claim, and nothing here says a component, product or manufacturer meets the FDA premarket guidance, the EU Cyber Resilience Act or any other obligation.
 
