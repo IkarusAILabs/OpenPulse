@@ -1,6 +1,6 @@
 """Lockfile readers - pinned entries become checkable dependencies.
 
-Supported lockfiles, including package-lock.json, pnpm-lock.yaml,
+Supported lockfiles, including package-lock.json, pnpm-lock.yaml, yarn.lock,
 poetry.lock, uv.lock, Pipfile.lock, and Cargo.lock, normalize into the same dependency shapes
 the watchlist and SBOM paths use (`{kind: package, package,
 ecosystem, version}`) and feed `core.risk.check.check_dependency`
@@ -576,6 +576,106 @@ _PNPM_PACKAGE = re.compile(
 _PNPM_GROUPS = ("dependencies", "devDependencies", "optionalDependencies")
 _PNPM_LOCAL_REF = ("link:", "workspace:")
 
+_YARN_V1_MARKER = re.compile(r"(?m)^#\s*yarn lockfile v1\b")
+_YARN_BERRY_MARKER = re.compile(r"(?m)^__metadata:\s*$")
+_NPM_NAME_RE = re.compile(r"^(?:@[A-Za-z0-9._~-]+/)?[A-Za-z0-9._~-]+$")
+_SEMVER_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?$")
+_YARN_PUBLIC_HOSTS = frozenset({"registry.yarnpkg.com", "registry.npmjs.org"})
+
+
+def _yarn_descriptor_name(header: str) -> str | None:
+    first = header.split(",", 1)[0].strip().strip('"').strip("'")
+    if "@" not in first:
+        return None
+    name, _ = first.rsplit("@", 1)
+    return name if _NPM_NAME_RE.fullmatch(name) else None
+
+
+def _parse_yarn_v1_pins(text: str) -> tuple[LockedDigests, list[str]]:
+    pins: LockedDigests = {}
+    skipped: list[str] = []
+    current_header: str | None = None
+    fields: dict[str, str] = {}
+
+    def flush() -> None:
+        if current_header is None:
+            return
+        name = _yarn_descriptor_name(current_header)
+        version = fields.get("version", "").strip('"').strip("'")
+        resolved = fields.get("resolved", "").strip('"').strip("'")
+        integrity = fields.get("integrity", "").strip('"').strip("'")
+        if name is None or not _SEMVER_RE.fullmatch(version):
+            skipped.append(f"`{current_header}`: missing pinned npm name or semver version")
+            return
+        if resolved:
+            parsed = urlsplit(resolved)
+            if parsed.scheme != "https" or parsed.hostname not in _YARN_PUBLIC_HOSTS:
+                skipped.append(f"`{name}@{version}`: resolution is not from the public npm/yarn registry")
+                return
+        record = pins.setdefault(("npm", name, version), {"integrity": []})
+        if integrity:
+            record["integrity"].extend(integrity.split())
+
+    for raw_line in text.splitlines():
+        if not raw_line.strip() or raw_line.lstrip().startswith("#"):
+            continue
+        if not raw_line[0].isspace() and raw_line.rstrip().endswith(":"):
+            flush()
+            current_header = raw_line.rstrip()[:-1].strip()
+            fields = {}
+            continue
+        if current_header is not None and raw_line.startswith("  ") and not raw_line.startswith("    "):
+            stripped = raw_line.strip()
+            for key in ("version", "resolved", "integrity"):
+                if stripped.startswith(f"{key} "):
+                    fields[key] = stripped[len(key) + 1 :].strip()
+                    break
+    flush()
+    if not pins and not skipped:
+        raise ValueError("yarn.lock v1 contains no dependency blocks")
+    return pins, skipped
+
+
+def _parse_yarn_berry_pins(text: str) -> tuple[LockedDigests, list[str]]:
+    try:
+        doc = yaml.safe_load(text)
+    except (yaml.YAMLError, RecursionError) as error:
+        raise ValueError(f"invalid yarn.lock YAML: {error}") from None
+    if not isinstance(doc, dict) or not isinstance(doc.get("__metadata"), dict):
+        raise ValueError("yarn.lock Berry format requires a `__metadata` mapping")
+    pins: LockedDigests = {}
+    skipped: list[str] = []
+    for key, entry in doc.items():
+        if key == "__metadata":
+            continue
+        if not isinstance(key, str) or not isinstance(entry, dict):
+            skipped.append(f"`{key}`: entry requires a string key and mapping")
+            continue
+        version = entry.get("version")
+        resolution = entry.get("resolution")
+        if not isinstance(version, str) or not _SEMVER_RE.fullmatch(version):
+            skipped.append(f"`{key}`: missing pinned semver version")
+            continue
+        if not isinstance(resolution, str) or "@npm:" not in resolution:
+            skipped.append(f"`{key}`: resolution is not an npm registry package")
+            continue
+        name = resolution.rsplit("@npm:", 1)[0]
+        if not _NPM_NAME_RE.fullmatch(name):
+            skipped.append(f"`{key}`: invalid npm package name `{name}`")
+            continue
+        pins.setdefault(("npm", name, version), {"integrity": []})
+    if not pins and not skipped:
+        raise ValueError("yarn.lock Berry format contains no dependency entries")
+    return pins, skipped
+
+
+def _yarn_pins(text: str) -> tuple[LockedDigests, list[str]] | None:
+    if _YARN_V1_MARKER.search(text):
+        return _parse_yarn_v1_pins(text)
+    if _YARN_BERRY_MARKER.search(text):
+        return _parse_yarn_berry_pins(text)
+    return None
+
 
 def _parse_pnpm_yaml(text: str) -> dict[str, Any] | None:
     if not _PNPM_MARKER.search(text):
@@ -682,6 +782,11 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
         pins, skipped = _pnpm_pins(pnpm_doc)
         deps = [_pinned_dep(package, ecosystem, version) for ecosystem, package, version in pins]
         return deps, skipped, "pnpm"
+    yarn_result = _yarn_pins(text)
+    if yarn_result is not None:
+        pins, skipped = yarn_result
+        deps = [_pinned_dep(package, ecosystem, version) for ecosystem, package, version in pins]
+        return deps, skipped, "yarn"
     tomllib = _toml_module()
     try:
         toml_doc = tomllib.loads(text)
@@ -743,6 +848,14 @@ def lockfile_digests(path: str) -> LockedDigests:
         pnpm_doc = _parse_pnpm_yaml(lock_text)
         if pnpm_doc is not None:
             pins, _ = _pnpm_pins(pnpm_doc)
+            return {
+                key: {"integrity": sorted(set(value["integrity"]))}
+                for key, value in pins.items()
+                if value["integrity"]
+            }
+        yarn_result = _yarn_pins(lock_text)
+        if yarn_result is not None:
+            pins, _ = yarn_result
             return {
                 key: {"integrity": sorted(set(value["integrity"]))}
                 for key, value in pins.items()

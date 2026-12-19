@@ -75,7 +75,7 @@ def test_the_scope_names_ref_commit_patterns_and_counts(monkeypatch):
     assert (scope["repository"], scope["ref"], scope["commit"]) == ("owner/repo", "main", "c" * 40)
     assert "requirements.txt" in scope["file_patterns"]
     assert "requirements*.txt" in scope["file_patterns"]
-    assert "yarn.lock" in scope["recognised_not_read"]
+    assert "bun.lock" in scope["recognised_not_read"]
     assert scope["skipped_directories"] == [
         {"directory": "node_modules", "files": 2},
         {"directory": "vendor", "files": 1},
