@@ -4460,3 +4460,10 @@ def discover(
         f"osv: {result.advisories} advisory record(s) for {len(result.bundles)} package(s)"
         + (f" -> check --raw-bundle-dir {bundle_dir}" if result.bundles else "")
     )
+
+
+# Community Watch pilot (decision 26): its own package, read-only, registered
+# here so `openpulse community-watch` exists; nothing in core/ imports it.
+from community_watch.cli import community_watch_group  # noqa: E402
+
+cli.add_command(community_watch_group)

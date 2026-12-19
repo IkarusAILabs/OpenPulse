@@ -1,6 +1,6 @@
 # Community Watch: reporting policy
 
-**Status: proposal, 2026-12-19 (decision 26). No report has been sent.** This policy applies from Phase 2. Phase 1 sends nothing.
+**Status: adopted with decision 26 (2026-12-19). No report has been sent.** Reporting itself starts only with Phase 2, which is not approved; this policy applies from then. Phase 1 sends nothing.
 
 ## 1. What may be reported
 

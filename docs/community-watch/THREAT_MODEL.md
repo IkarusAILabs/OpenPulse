@@ -1,6 +1,6 @@
 # Community Watch: threat model
 
-**Status: proposal, 2026-12-19 (decision 26).** It covers the Community Watch layer. The engine's own threat model and controls (bounded I/O, untrusted-text handling, gate bypass routes) are in `docs/ARCHITECTURE_REVIEW.md` and `docs/TRUST_POLICY.md`, and are reused, not repeated.
+**Status: Phase 1 controls implemented (decision 26, 2026-12-19); see `IMPLEMENTATION_STATUS.md`.** It covers the Community Watch layer. The engine's own threat model and controls (bounded I/O, untrusted-text handling, gate bypass routes) are in `docs/ARCHITECTURE_REVIEW.md` and `docs/TRUST_POLICY.md`, and are reused, not repeated.
 
 ## Assets
 

@@ -1,6 +1,6 @@
 # Community Watch: architecture
 
-**Status: proposal, 2026-12-19. Not approved (decision 26); nothing here is implemented.** It builds on `ASSESSMENT.md`, which records what exists on `main`.
+**Status: Phase 1 approved (decision 26, 2026-12-19) and implemented in `community_watch/`; what exists is listed in `IMPLEMENTATION_STATUS.md`.** It builds on `ASSESSMENT.md`, which records what the engine already had.
 
 ## 1. Principle: an orchestration layer, not a second scanner
 
@@ -95,8 +95,8 @@ Matching is on structured identifiers first. Text matching on the package name o
 ## 7. Interfaces (Phase 1)
 
 ```
-openpulse community-watch assess --candidates FILE --store DIR [--github-token-file F] [--offline-bundles DIR]
-openpulse community-watch review --store DIR --out REVIEW.md
+openpulse community-watch assess --candidates FILE --store DIR [--github-token-file F] [--event FILE ...] [--max-repositories N]
+openpulse community-watch review --store DIR --out REVIEW.md [--run ID]
 ```
 
-`assess` reads the candidate file, runs the batch and writes finding records. `review` renders the private review report, one row per finding with its evidence, existing-report result and review label. Neither command writes to GitHub.
+`assess` reads the candidate file, runs the batch and writes finding records. Tests replace the networked engine steps and the GitHub transport with recorded answers (`community_watch.assess.Engine`, `httpx.MockTransport`); there is no offline-bundle option, because `check --raw-bundle-dir` already covers offline checking of one repository. `review` renders the private review report, one row per finding with its evidence, existing-report result and review label. Neither command writes to GitHub.

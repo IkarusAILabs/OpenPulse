@@ -1,6 +1,6 @@
 # Community Watch: design decisions
 
-**Status: proposed 2026-12-19.** Each one becomes binding only when decision 26 (`docs/NEXT_PHASES.md`) approves the pilot. Owner decisions are numbered in `docs/NEXT_PHASES.md`; these are design records (CW-D*).
+**Status: binding for Phase 1 since decision 26 was approved on 2026-12-19.** CW-D14 and CW-D15 were made while implementing it. Owner decisions are numbered in `docs/NEXT_PHASES.md`; these are design records (CW-D*).
 
 | # | Decision | Alternatives considered | Why |
 |---|---|---|---|
@@ -17,3 +17,5 @@
 | CW-D11 | No model in the decision path; repository text is data | LLM triage of findings | Roadmap principle, and the prompt-injection surface (`THREAT_MODEL.md` T2) |
 | CW-D12 | Remediation PR preparation and target test execution are not planned | Phase 4 as proposed | Needs sandboxed execution of third-party code; out of proportion to the evidence role |
 | CW-D13 | File names follow this repository's convention (`THREAT_MODEL.md`, not `THREAT-MODEL.md`) | Hyphenated names from the proposal | Consistency with `docs/` |
+| CW-D14 | The repository ships only a fictional example candidate file; the real pilot list is chosen and committed by a reviewer | Committing a list chosen by the implementer | Choosing candidates is the human judgement the pilot measures, and the brief forbids hard-coding repository identifiers |
+| CW-D15 | Existing-report precedence: an open pull request, then an open issue or published advisory, then closed matches only; a failed read blocks only `new` | Any failure gives `insufficient_evidence` | A positive match is evidence whatever else failed; only "nothing found" needs every read to succeed |

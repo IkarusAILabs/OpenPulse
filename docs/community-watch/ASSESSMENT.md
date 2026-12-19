@@ -1,6 +1,6 @@
 # Community Watch: repository assessment
 
-**Status: proposal, 2026-12-19. Not approved; no Community Watch code exists.** Approval is decision 26 in `docs/NEXT_PHASES.md`. Every status below was checked against the source on `main` (commit `124456a`, 2026-12-19), not against the documentation.
+**Status: written 2026-12-19 as the proposal; decision 26 approved Phase 1 the same day, and the owner chose to start it before A1 (Phase 1 is read-only). The capability table below is the engine before Community Watch; what Community Watch added is in `IMPLEMENTATION_STATUS.md`.** Every status below was checked against the source on `main` (commit `124456a`, 2026-12-19), not against the documentation.
 
 Status words: **Implemented** (code and tests on `main`), **Partial** (some of the capability exists), **Missing**, **Not supported** (deliberately out of scope).
 

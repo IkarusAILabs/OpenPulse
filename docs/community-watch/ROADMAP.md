@@ -1,8 +1,8 @@
 # Community Watch: roadmap
 
-**Status: proposal, 2026-12-19. Nothing is approved or implemented.** Each phase starts only after the owner approves it. Phase 1 is decision 26; later phases get their own decision, based on the previous phase's measured results.
+**Status, 2026-12-19: Phase 1 approved (decision 26) and implemented, not yet run against a pilot list. Phases 2–4 are not approved.** Each phase starts only after the owner approves it. Phase 1 is decision 26; later phases get their own decision, based on the previous phase's measured results.
 
-Status words: PROPOSED, NEXT, LATER, DEFERRED.
+Status words: APPROVED, PROPOSED, NEXT, LATER, DEFERRED.
 
 ## Prerequisites (before any maintainer is contacted)
 
@@ -15,7 +15,7 @@ Phase 1 is read-only and needs neither; Phase 2 needs both.
 
 DONE as a proposal on 2026-12-19: `ASSESSMENT.md`, `ARCHITECTURE.md`, `THREAT_MODEL.md`, `DECISIONS.md`, `REPORTING_POLICY.md`, `IMPLEMENTATION_STATUS.md`. **Exit:** decision 26 taken.
 
-## Phase 1: read-only pilot (PROPOSED; size M)
+## Phase 1: read-only pilot (APPROVED 2026-12-19; code in place, pilot run pending)
 
 Scope:
 
