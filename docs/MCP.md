@@ -90,7 +90,7 @@ On Windows the interpreter is `Scripts\python.exe`, and JSON needs escaped backs
 |---|---|---|
 | `dependency_status` | `package` + `ecosystem` + `version`, **or** `image` | One dependency: end-of-life / end-of-support for its version, curated upstream changes, OSV advisories that affect this version, repository health as context |
 | `check_dependency_file` | `path` (relative to the project root); optional `base_path` (an earlier copy of the file, also inside the root) or `trust_all` | Every pinned entry of a manifest (`requirements.txt`, `pyproject.toml`, `pom.xml`, `go.mod`, `Cargo.toml`), lockfile (`package-lock.json`, `poetry.lock`, `Cargo.lock`), CycloneDX/SPDX SBOM or image list. Unpinned entries are listed as skipped, never guessed. With `base_path`, the PyPI and npm dependencies added or changed since the base get trust checks (`trust`) |
-| `project_lifecycle` | `project` (e.g. `django`, `nodejs`, `postgresql`) | Release cycles with end-of-life dates and which lines are supported today |
+| `project_lifecycle` | `project` (e.g. `django`, `nodejs`, `postgresql`) | Release cycles with end-of-life dates and which lines are supported today. Each cycle reports `active_support` (`active`, `ended` or `unknown`) from the upstream `support` field. Only `eol` determines `status`, so a cycle can remain `supported` after active support ends. |
 
 All three are annotated read-only. Agents typically call `dependency_status` before adding or upgrading a dependency, `check_dependency_file` after editing a manifest or lockfile, and `project_lifecycle` when choosing a version.
 
