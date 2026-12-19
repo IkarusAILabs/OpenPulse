@@ -24,7 +24,203 @@ CARGO_FIXTURE = "data/fixtures/lockfiles/Cargo.lock"
 COMPOSER_FIXTURE = "data/fixtures/lockfiles/composer.lock"
 NUGET_FIXTURE = "data/fixtures/lockfiles/packages.lock.json"
 UV_FIXTURE = "data/fixtures/lockfiles/uv.lock"
+PIPFILE_FIXTURE = "data/fixtures/lockfiles/Pipfile.lock"
 MALFORMED_FIXTURE = "data/fixtures/lockfiles/malformed.txt"
+
+
+class TestPipfileReader:
+    def test_fixture_groups_and_hashes(self):
+        deps, skipped, fmt = read_lockfile(PIPFILE_FIXTURE)
+        assert fmt == "pipfile"
+        assert [(d["ecosystem"], d["package"], d["version"]) for d in deps] == [
+            ("PyPI", "requests", "2.32.0"),
+            ("PyPI", "pytest", "8.0.0"),
+        ]
+        assert not skipped
+        assert lockfile_digests(PIPFILE_FIXTURE) == {
+            ("PyPI", "requests", "2.32.0"): {"sha256": ["a" * 64, "b" * 64]},
+        }
+
+    def test_uncheckable_entries_and_custom_category(self, tmp_path):
+        path = tmp_path / "renamed.json"
+        path.write_text(json.dumps({
+            "_meta": {"pipfile-spec": 6, "sources": [
+                {"name": "public", "url": "https://pypi.org/simple"},
+                {"name": "private", "url": "https://packages.example.invalid/simple"},
+            ]},
+            "default": {
+                "invalid": "==1.0",
+                "bad name": {"version": "==1.0"},
+                "local": {"path": "./src", "version": "==1.0"},
+                "vcs": {"git": "https://example.invalid/example.git", "version": "==1.0"},
+                "archive": {"file": "https://example.invalid/example.whl", "version": "==1.0"},
+                "range": {"version": ">=1.0"},
+                "wildcard": {"version": "==1.*"},
+                "missing": {},
+                "internal": {
+                    "version": "==1.0", "index": "private", "hashes": ["sha256:" + "a" * 64],
+                },
+                "unknown": {"version": "==1.0", "index": "missing"},
+            },
+            "develop": {},
+            "test": {"Some_Package": {"version": "==1!2.0rc1+local", "hashes": ["sha256:bad", 7]}},
+        }), encoding="utf-8")
+        deps, skipped, fmt = read_lockfile(str(path))
+        assert fmt == "pipfile"
+        assert [(d["package"], d["version"]) for d in deps] == [("some-package", "1!2.0rc1+local")]
+        assert len(skipped) == 10
+        assert any("`default.local`: path source" in reason for reason in skipped)
+        assert any("`default.vcs`: git source" in reason for reason in skipped)
+        assert any("`default.archive`: file source" in reason for reason in skipped)
+        assert any("`default.invalid`: not a mapping" in reason for reason in skipped)
+        assert any("`default.bad name`: invalid package name" in reason for reason in skipped)
+        for name in ("range", "wildcard", "missing"):
+            assert any(f"`default.{name}`: no exact pinned version" in reason for reason in skipped)
+        for name in ("internal", "unknown"):
+            reason_prefix = f"`default.{name}`: index is not established"
+            assert any(reason.startswith(reason_prefix) for reason in skipped)
+        assert lockfile_digests(str(path)) == {}
+
+    @pytest.mark.parametrize("source_url", [
+        "https://pypi.python.org/simple",
+        "https://pypi.python.org/simple/",
+        "https://pypi.org/simple",
+    ])
+    def test_accepts_legacy_and_canonical_pypi_index_urls(self, tmp_path, source_url):
+        path = tmp_path / "Pipfile.lock"
+        path.write_text(json.dumps({
+            "_meta": {
+                "pipfile-spec": 6,
+                "sources": [{"name": "pypi", "url": source_url, "verify_ssl": True}],
+            },
+            "default": {"requests": {"version": "==2.31.0", "index": "pypi"}},
+            "develop": {},
+        }), encoding="utf-8")
+        deps, skipped, fmt = read_lockfile(str(path))
+        assert fmt == "pipfile"
+        assert skipped == []
+        assert [(d["package"], d["version"]) for d in deps] == [("requests", "2.31.0")]
+
+    @pytest.mark.parametrize("payload, error", [
+        ('{"_meta": {"pipfile-spec": 6}, "default": {}, "develop": []}', "develop"),
+        ('{"_meta": {"pipfile-spec": 6}, "default": {}, "develop": {}}', "sources"),
+        ('{"_meta": {"pipfile-spec": 6}', "not valid TOML|nor valid TOML"),
+        ('{"default": {}, "develop": {}}', "not a recognised lockfile"),
+    ])
+    def test_bad_structure_and_truncation(self, tmp_path, payload, error):
+        path = tmp_path / "Pipfile.lock"
+        path.write_text(payload, encoding="utf-8")
+        with pytest.raises(ValueError, match=error):
+            read_lockfile(str(path))
+
+
+PNPM_FIXTURES = [f"data/fixtures/lockfiles/pnpm-v{version}.yaml" for version in (6, 9)]
+MALFORMED_FIXTURE = "data/fixtures/lockfiles/malformed.txt"
+
+
+class TestPnpmReader:
+    @pytest.mark.parametrize("path", PNPM_FIXTURES)
+    def test_generated_lockfiles_use_registry_name_and_preserve_integrity(self, path):
+        deps, skipped, fmt = read_lockfile(path)
+        assert fmt == "pnpm"
+        assert {dep["ecosystem"] for dep in deps} == {"npm"}
+        assert {dep["package"]: dep["version"] for dep in deps} == {
+            "@babel/runtime": "7.26.9",
+            "is-number": "7.0.0",
+            "js-tokens": "4.0.0",
+            "loose-envify": "1.4.0",
+            "object-assign": "4.1.1",
+            "prop-types": "15.8.1",
+            "react-is": "16.13.1",
+            "regenerator-runtime": "0.14.1",
+        }
+        assert len(skipped) == 1
+        assert "local-lib" in skipped[0]
+        digests = lockfile_digests(path)
+        assert len(digests) == len(deps)
+        assert digests["npm", "is-number", "7.0.0"] == {
+            "integrity": ["sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+"
+                          "pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng=="],
+        }
+
+    def test_peer_variants_and_uncheckable_sources(self, tmp_path):
+        path = tmp_path / "renamed.txt"
+        path.write_text(
+            """
+lockfileVersion: '6.0'
+importers:
+  .:
+    dependencies:
+      sibling:
+        specifier: workspace:*
+        version: link:../sibling
+packages:
+  /lib@1.2.3(peer@2.0.0):
+    resolution: {integrity: sha512-first}
+  /lib@1.2.3(peer@3.0.0):
+    resolution: {integrity: sha512-second}
+  /private@2.1.0:
+    resolution: {tarball: 'https://packages.example.invalid/private/-/private-2.1.0.tgz'}
+  /repo@git+https://example.invalid/repo.git:
+    resolution: {type: git}
+  /invalid@^1.0.0:
+    resolution: {}
+  /missing@1.0.0: {}
+  /malformed@1.0.0: null
+""",
+            encoding="utf-8",
+        )
+        deps, skipped, fmt = read_lockfile(str(path))
+        assert fmt == "pnpm"
+        assert [(d["package"], d["version"]) for d in deps] == [("lib", "1.2.3")]
+        assert len(skipped) == 6
+        for fragment in (
+            "workspace link",
+            "not from the public npm registry",
+            "/repo@git+",
+            "/invalid@^",
+            "missing or invalid resolution",
+            "requires a string key and a mapping",
+        ):
+            assert any(fragment in reason for reason in skipped)
+        assert lockfile_digests(str(path)) == {
+            ("npm", "lib", "1.2.3"): {"integrity": ["sha512-first", "sha512-second"]},
+        }
+
+    @pytest.mark.parametrize("lock_text", [
+        (
+            "lockfileVersion: '6.0'\npackages:\n"
+            "  /JSONStream@1.3.5:\n    resolution: {integrity: sha512-abc}\n"
+        ),
+        (
+            "lockfileVersion: '9.0'\npackages:\n"
+            "  JSONStream@1.3.5:\n    resolution: {integrity: sha512-abc}\n"
+        ),
+    ])
+    def test_accepts_mixed_case_npm_package_names(self, tmp_path, lock_text):
+        path = tmp_path / "pnpm-lock.yaml"
+        path.write_text(lock_text, encoding="utf-8")
+        deps, skipped, fmt = read_lockfile(str(path))
+        assert fmt == "pnpm"
+        assert skipped == []
+        assert [(d["package"], d["version"]) for d in deps] == [("JSONStream", "1.3.5")]
+
+    @pytest.mark.parametrize("source, error", [
+        ("lockfileVersion: '6.0'\npackages: [", "invalid pnpm lockfile YAML"),
+        ("lockfileVersion: '9.0'\npackages: []", "packages.*mapping"),
+        ("lockfileVersion: '9.0'", "missing its dependency or settings mappings"),
+        ("lockfileVersion: '5.4'\npackages: {}", "supported lockfileVersion"),
+    ])
+    def test_bad_structure(self, tmp_path, source, error):
+        path = tmp_path / "pnpm-lock.yaml"
+        path.write_text(source, encoding="utf-8")
+        with pytest.raises(ValueError, match=error):
+            read_lockfile(str(path))
+
+    def test_empty_lockfile(self, tmp_path):
+        path = tmp_path / "pnpm-lock.yaml"
+        path.write_text("lockfileVersion: '9.0'\nsettings: {}", encoding="utf-8")
+        assert read_lockfile(str(path)) == ([], [], "pnpm")
 
 
 class TestNpmReader:
@@ -379,6 +575,15 @@ class TestCheckCliLockfile:
         assert "redis==4.7.0: UNKNOWN" in out.output
         assert "0/3 dependencies affected" in out.output
 
+    def test_pipfile_lock_packages_reach_check(self):
+        out = self._run(
+            "--lockfile", PIPFILE_FIXTURE, "--event", "data/fixtures/django-eol/event.json"
+        )
+        assert out.exit_code == 0, out.output
+        assert "lockfile (Pipfile.lock): 2 pinned package(s), 0 skipped" in out.output
+        assert "requests==2.32.0: UNKNOWN" in out.output
+        assert "pytest==8.0.0: UNKNOWN" in out.output
+
     def test_lockfile_composes_with_watchlist(self):
         out = self._run(
             "--lockfile",
@@ -393,6 +598,14 @@ class TestCheckCliLockfile:
         # bitnami/redis:7.2 image matches the event artifact scope.
         assert "lockfile (poetry.lock): 2 pinned package(s), 1 skipped" in out.output
         assert "1/5 dependencies affected" in out.output
+
+    def test_pnpm_pins_reach_check(self):
+        out = self._run(
+            "--lockfile", PNPM_FIXTURES[1], "--event", "data/fixtures/django-eol/event.json"
+        )
+        assert out.exit_code == 0, out.output
+        assert "lockfile (pnpm-lock.yaml): 8 pinned package(s), 1 skipped" in out.output
+        assert "is-number==7.0.0:" in out.output
 
     def test_lockfile_composes_with_sbom(self):
         out = self._run(
