@@ -2886,6 +2886,7 @@ def _load_check_inputs(
             "uv": "uv.lock",
             "pipfile": "Pipfile.lock",
             "pnpm": "pnpm-lock.yaml",
+            "yarn": "yarn.lock",
         }.get(lock_format, lock_format)
         if lock_deps:
             _echo(

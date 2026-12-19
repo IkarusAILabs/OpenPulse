@@ -904,3 +904,37 @@ class TestUvReader:
         deps, skipped, fmt = read_lockfile(str(lock))
         assert fmt == "uv"
         assert [(d["package"], d["ecosystem"]) for d in deps] == [("requests", "PyPI")]
+
+
+class TestYarnLock:
+    def test_reads_yarn_v1_fixture_and_digests(self):
+        deps, skipped, fmt = read_lockfile("data/fixtures/lockfiles/yarn-v1.lock")
+
+        assert fmt == "yarn"
+        assert [(d["package"], d["ecosystem"], d["version"]) for d in deps] == [
+            ("@babel/core", "npm", "7.24.7"),
+            ("lodash", "npm", "4.17.21"),
+        ]
+        assert len(skipped) == 1
+        assert "private-pkg@1.0.0" in skipped[0]
+        assert lockfile_digests("data/fixtures/lockfiles/yarn-v1.lock") == {
+            ("npm", "@babel/core", "7.24.7"): {"integrity": ["sha512-abc=="]},
+            ("npm", "lodash", "4.17.21"): {"integrity": ["sha512-def=="]},
+        }
+
+    def test_reads_yarn_berry_fixture_and_skips_workspace(self):
+        deps, skipped, fmt = read_lockfile("data/fixtures/lockfiles/yarn-berry.lock")
+
+        assert fmt == "yarn"
+        assert [(d["package"], d["ecosystem"], d["version"]) for d in deps] == [
+            ("@scope/pkg", "npm", "1.2.3"),
+            ("lodash", "npm", "4.17.21"),
+        ]
+        assert len(skipped) == 1
+        assert "my-app@workspace:." in skipped[0]
+
+    def test_empty_yarn_v1_raises_value_error(self, tmp_path):
+        lock = tmp_path / "yarn.lock"
+        lock.write_text("# yarn lockfile v1\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="no dependency blocks"):
+            read_lockfile(str(lock))
