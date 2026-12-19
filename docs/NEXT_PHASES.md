@@ -488,6 +488,7 @@ These compete for reviewer time, not for the same files:
 | 23 | Licence for the upstream change ledger dataset (e.g. CC BY 4.0) and where it is published (repository, Zenodo or both) — open | A5 |
 | 24 | Approve the SBOM lifecycle fields design note (`docs/SBOM_LIFECYCLE_FIELDS.md`, A6) so `annotate-sbom` can be built — open | A6 code |
 | 25 | Update the registered npm comparator (node-semver 7.8.5 → 7.8.6+, advisory GHSA-rfgr-cjwv-66j6, Dependabot #408/alert #309): a protocol change that needs a re-run, or keep 7.8.5 as registered (the comparator only reads committed case files) — open | `evaluation/` |
+| 26 | Community Watch: approve a read-only pilot (Phase 1, CW1–CW7 in `docs/community-watch/ROADMAP.md`) over about 20 curated repositories, with no discovery engine and no publication; and its place against Phase 16 (proposed: after A1, the PyPI release). Maintainer reporting (Phase 2) is a separate, later decision that needs A1 and A7 — open | Community Watch |
 
 ## Risks
 
