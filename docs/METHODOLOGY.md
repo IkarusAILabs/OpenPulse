@@ -558,7 +558,9 @@ only NuGet's restore folder under it (`packages/<Id>.<version>/`) is
 skipped. A `package-lock.json` or `pnpm-lock.yaml` covers the `package.json`
 in the same directory. An npm workspace's `package-lock.json` also covers
 the members it lists. A `package.json` with neither form of coverage is
-listed as not inspected. OpenPulse reads `uv.lock` and `Pipfile.lock`
+listed as not inspected. pnpm workspace members are not yet covered
+through a root `pnpm-lock.yaml`, so in a pnpm monorepo each member's
+`package.json` makes coverage PARTIAL. OpenPulse reads `uv.lock` and `Pipfile.lock`
 wherever it finds them in the search scope. A Cargo
 workspace root is read (`[workspace.dependencies]`, or a note for a
 virtual manifest that declares none), as are its members and Cargo.lock.
