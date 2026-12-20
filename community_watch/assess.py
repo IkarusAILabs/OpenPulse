@@ -197,6 +197,8 @@ def assess(
         "finished_at": _utc(finished),
         "run_id": started.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
         "github_requests": gh.requests,
+        "github_request_budget": gh.max_requests,
+        "budget_exhausted": gh.budget_exhausted,
         "rate_limited": gh.rate_limited,
         "token_write_scopes": gh.write_scopes(),
         "repositories": repositories,

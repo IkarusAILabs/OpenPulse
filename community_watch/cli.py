@@ -18,7 +18,7 @@ from community_watch import review as review_report
 from community_watch import store as finding_store
 from community_watch.assess import Engine, assess
 from community_watch.candidates import CandidateError, load_candidates
-from community_watch.github import ReadOnlyGitHub
+from community_watch.github import DEFAULT_MAX_REQUESTS, ReadOnlyGitHub
 
 
 def _gh(token: str | None) -> ReadOnlyGitHub:
@@ -71,7 +71,17 @@ def community_watch_group():
     type=click.IntRange(min=1, max=100),
     help="Assess at most this many candidates from the top of the list",
 )
-def assess_command(candidates_file, store_dir, github_token_file, event_files, max_repositories):
+@click.option(
+    "--max-requests",
+    default=DEFAULT_MAX_REQUESTS,
+    show_default=True,
+    type=click.IntRange(min=1, max=10000),
+    help="Send at most this many Community Watch GitHub requests in the run; "
+    "checks past it are recorded as insufficient evidence",
+)
+def assess_command(
+    candidates_file, store_dir, github_token_file, event_files, max_repositories, max_requests
+):
     """Assess every candidate and store the run. Reads only; writes nothing to GitHub."""
     from cli.main import _echo, _load_event, _warn_if_token_file_shared
     from core.github_reader import get_github_token
@@ -103,6 +113,7 @@ def assess_command(candidates_file, store_dir, github_token_file, event_files, m
     extra_events = [_load_event(path) for path in event_files]
     root = finding_store.open_store(store_dir)
     with _gh(token) as gh:
+        gh.max_requests = max_requests
         run = assess(
             candidates,
             gh=gh,
@@ -110,6 +121,12 @@ def assess_command(candidates_file, store_dir, github_token_file, event_files, m
             engine=_engine(),
             extra_events=extra_events,
             progress=_echo,
+        )
+    if run["budget_exhausted"]:
+        _echo(
+            f"! the request budget ({max_requests}) was spent: later checks are recorded as "
+            "insufficient evidence and later repositories as failed (--max-requests)",
+            err=True,
         )
     if run["token_write_scopes"]:
         _echo(

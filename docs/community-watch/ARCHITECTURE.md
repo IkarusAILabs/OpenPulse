@@ -95,7 +95,7 @@ Matching is on structured identifiers first. Text matching on the package name o
 ## 7. Interfaces (Phase 1)
 
 ```
-openpulse community-watch assess --candidates FILE --store DIR [--github-token-file F] [--event FILE ...] [--max-repositories N]
+openpulse community-watch assess --candidates FILE --store DIR [--github-token-file F] [--event FILE ...] [--max-repositories N] [--max-requests N]
 openpulse community-watch review --store DIR --out REVIEW.md [--run ID]
 ```
 

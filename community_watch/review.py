@@ -126,6 +126,13 @@ def _finding(lines: list[str], finding: dict[str, Any]) -> None:
     lines.append("")
 
 
+_INTEGRITY_TEXT = {
+    "verified": "content hash verified against the run file and the store index",
+    "file_only": "content hash verified against the run file; the store index has no entry for it",
+    "not_recorded": "no content hash (stored before hashes were recorded)",
+}
+
+
 def render(run: dict[str, Any]) -> str:
     """The review report for one stored run."""
     repositories = run.get("repositories") or []
@@ -142,8 +149,15 @@ def render(run: dict[str, Any]) -> str:
         f"- OpenPulse {md(run.get('openpulse_version'))}; run {md(run.get('started_at'))} "
         f"to {md(run.get('finished_at'))}",
         f"- GitHub requests: {int(run.get('github_requests') or 0)}"
+        + (f" of a budget of {int(run['github_request_budget'])}"
+           if run.get("github_request_budget") else "")
         + ("; **rate limit reached**, later checks are insufficient evidence"
-           if run.get("rate_limited") else ""),
+           if run.get("rate_limited") else "")
+        + ("; **request budget spent**, later checks are insufficient evidence"
+           if run.get("budget_exhausted") else ""),
+        "- Stored run integrity: " + _INTEGRITY_TEXT.get(
+            str(run.get("integrity")), "not checked (rendered from an unstored run)"
+        ),
     ]
     if run.get("token_write_scopes"):
         lines.append(

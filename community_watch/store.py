@@ -18,11 +18,20 @@ Only derived data is stored (inventory facts, verdicts, citations and
 sanitised search hits), never raw file contents from a target repository.
 Writes are atomic (temporary file and ``os.replace``) under an exclusive
 lock, so two runs cannot interleave.
+
+Each run file carries ``content_sha256``: SHA-256 over the RFC 8785 (JCS)
+canonical form of the run without that field (THREAT_MODEL T11). The
+index keeps the same hash under ``runs``. :func:`load_run` recomputes it
+and refuses a run whose content, recorded hash or index entry disagree.
+This catches corruption and an edited run file; it is not keyed, so
+someone who can rewrite both the run and the index can still forge them
+(keyed history is ``docs/KEYED_INTEGRITY.md``'s job, not this store's).
 """
 
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -32,13 +41,23 @@ from typing import Any
 
 from core.bounded_io import loads_json, read_text
 from core.filelock import exclusive_lock
+from core.jcs import canonicalize
 
 INDEX = "findings.json"
 RUNS = "runs"
 LOCK = ".lock"
 MAX_STORE_FILE = 64 * 1024 * 1024
 _RUN_ID = re.compile(r"^\d{8}T\d{6}Z(?:-\d+)?$")
-STORE_VERSION = 1
+STORE_VERSION = 2
+HASH_FIELD = "content_sha256"
+#: Set on a loaded run, never stored: how its content hash checked out.
+INTEGRITY_FIELD = "integrity"
+
+
+def content_hash(run: dict[str, Any]) -> str:
+    """SHA-256 of the run's JCS form, without the hash and integrity fields."""
+    body = {k: v for k, v in run.items() if k not in (HASH_FIELD, INTEGRITY_FIELD)}
+    return hashlib.sha256(canonicalize(json.loads(json.dumps(body)))).hexdigest()
 
 
 def _write_atomic(path: Path, payload: Any) -> None:
@@ -76,6 +95,8 @@ def load_index(root: Path) -> dict[str, Any]:
     index = _read(path)
     if not isinstance(index, dict) or not isinstance(index.get("findings"), dict):
         raise ValueError(f"{path} is not a Community Watch finding index")
+    if not isinstance(index.get("runs", {}), dict):
+        raise ValueError(f"{path} has a malformed run hash table")
     return index
 
 
@@ -94,7 +115,17 @@ def load_run(root: Path, run_id: str | None = None) -> dict[str, Any]:
     run = _read(root / RUNS / f"{chosen}.json")
     if not isinstance(run, dict) or not isinstance(run.get("repositories"), list):
         raise ValueError(f"run {chosen} is not a Community Watch run")
-    return run
+    indexed = (load_index(root).get("runs") or {}).get(chosen)
+    recorded = run.get(HASH_FIELD)
+    if recorded is None and indexed is None:
+        return {**run, INTEGRITY_FIELD: "not_recorded"}
+    if recorded is None:
+        raise ValueError(f"run {chosen} has lost its content hash; the index still records one")
+    if recorded != content_hash(run):
+        raise ValueError(f"run {chosen} was changed after it was stored (content hash mismatch)")
+    if indexed is not None and indexed != recorded:
+        raise ValueError(f"run {chosen} does not match the content hash in the store index")
+    return {**run, INTEGRITY_FIELD: "verified" if indexed is not None else "file_only"}
 
 
 def new_run_id(root: Path, stamp: str) -> str:
@@ -149,7 +180,10 @@ def record_run(root: Path, run: dict[str, Any]) -> dict[str, Any]:
                 entry.update(state="already_fixed", fixed_seen=stamp, fixed_run=run["run_id"])
                 resolved.append({"fingerprint": key, **entry})
     run = {**run, "resolved_since_last_run": sorted(resolved, key=lambda e: e["fingerprint"])}
+    run.pop(INTEGRITY_FIELD, None)
+    run[HASH_FIELD] = content_hash(run)
     _write_atomic(root / RUNS / f"{run['run_id']}.json", run)
+    index.setdefault("runs", {})[run["run_id"]] = run[HASH_FIELD]
     index["version"] = STORE_VERSION
     _write_atomic(root / INDEX, index)
     return run

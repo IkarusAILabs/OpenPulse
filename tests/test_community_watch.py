@@ -8,6 +8,7 @@ themselves come from the real, unchanged ``core.risk.check``.
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -26,7 +27,7 @@ from community_watch.candidates import (
     load_candidates,
     parse_candidates,
 )
-from community_watch.github import GitHubReadError, RateLimited, ReadOnlyGitHub
+from community_watch.github import BudgetExhausted, GitHubReadError, RateLimited, ReadOnlyGitHub
 from core.discovery import DiscoveryResult
 from core.github_reader import RepoInspection
 from core.risk.check import check_watchlist
@@ -170,10 +171,15 @@ class FakeGitHub:
             return httpx.Response(200, headers=self.headers, json=meta)
         return httpx.Response(404, json={"message": "Not Found"})
 
-    def client(self, sleep=lambda _s: None, clock=None) -> ReadOnlyGitHub:
+    def client(self, sleep=lambda _s: None, clock=None, max_requests=None) -> ReadOnlyGitHub:
         kwargs = {"clock": clock} if clock else {}
         return ReadOnlyGitHub(
-            "t", transport=httpx.MockTransport(self), search_interval=0, sleep=sleep, **kwargs
+            "t",
+            transport=httpx.MockTransport(self),
+            search_interval=0,
+            sleep=sleep,
+            max_requests=max_requests,
+            **kwargs,
         )
 
 
@@ -398,6 +404,20 @@ def test_rate_limit_stops_all_later_requests():
     assert gh.rate_limited
 
 
+def test_request_budget_stops_all_later_requests():
+    fake = FakeGitHub()
+    gh = fake.client(max_requests=2)
+    gh.get_json(f"/repos/{REPO}")
+    gh.get_json(f"/repos/{REPO}")
+    with pytest.raises(BudgetExhausted):
+        gh.get_json(f"/repos/{REPO}")
+    with pytest.raises(BudgetExhausted):
+        gh.get_json("/search/issues", params={"q": 'repo:a/b "x"'})
+    assert len(fake.seen) == 2
+    assert gh.requests == 2
+    assert gh.budget_exhausted
+
+
 def test_search_is_paced():
     slept: list[float] = []
     ticks = iter([0.0, 0.0, 0.5, 0.5])
@@ -555,10 +575,12 @@ def test_third_party_hits_are_sanitised():
 # --- CW2 + CW3: batch, store, idempotency -------------------------------------
 
 
-def _run(engine: FakeEngine, fake: FakeGitHub, day: int, candidates=None) -> dict:
+def _run(
+    engine: FakeEngine, fake: FakeGitHub, day: int, candidates=None, max_requests=None
+) -> dict:
     return assess(
         candidates or [_candidate()],
-        gh=fake.client(),
+        gh=fake.client(max_requests=max_requests),
         token="t",
         engine=engine.engine(),
         now=_at(day),
@@ -594,6 +616,25 @@ def test_batch_isolates_failures_and_skips_ineligible(tmp_path):
     assert finding["existing"]["result"] == existing.NEW
     assert {method for method, _, _ in fake.seen} == {"GET"}
     assert run["github_requests"] == len(fake.seen)
+
+
+def test_spent_budget_is_insufficient_evidence_never_new():
+    engine = FakeEngine(
+        {REPO: ([_dep("5.0")], "COMPLETE"), "example-org/later": ([_dep("5.0")], "COMPLETE")}
+    )
+    fake = FakeGitHub()
+    # Two requests: the first repository's metadata and its advisory list.
+    run = _run(engine, fake, 19, [_candidate(), _candidate("example-org/later")], max_requests=2)
+    first, later = run["repositories"]
+    [finding] = first["findings"]
+    assert finding["existing"]["result"] == existing.INSUFFICIENT_EVIDENCE
+    assert any("budget" in e for e in finding["existing"]["errors"])
+    assert later["status"] == "failed"
+    assert "budget" in later["errors"][0]
+    assert run["budget_exhausted"] is True
+    assert run["github_request_budget"] == 2
+    assert run["github_requests"] == len(fake.seen) == 2
+    assert "request budget spent" in review.render(run)
 
 
 def test_rerun_is_idempotent(tmp_path):
@@ -648,6 +689,72 @@ def test_store_holds_no_raw_file_content(tmp_path):
     _store_run(root, _run(FakeEngine({REPO: ([dep], "COMPLETE")}), FakeGitHub(), 19))
     for path in root.rglob("*.json"):
         assert "SECRET-FILE-BODY" not in path.read_text(encoding="utf-8")
+
+
+def test_stored_run_carries_a_verified_content_hash(tmp_path):
+    root = store.open_store(tmp_path / "store")
+    run = _store_run(root, _run(FakeEngine({REPO: ([_dep("5.0")], "COMPLETE")}), FakeGitHub(), 19))
+    assert run[store.HASH_FIELD] == store.content_hash(run)
+    assert store.load_index(root)["runs"] == {run["run_id"]: run[store.HASH_FIELD]}
+    loaded = store.load_run(root)
+    assert loaded["integrity"] == "verified"
+    assert "content hash verified against the run file and the store index" in review.render(
+        loaded
+    )
+    # Key order and whitespace do not change the hash: it is over the JCS form.
+    path = root / store.RUNS / f"{run['run_id']}.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
+    assert store.load_run(root)["integrity"] == "verified"
+
+
+def _rewrite_run(root: Path, run_id: str, change) -> None:
+    path = root / store.RUNS / f"{run_id}.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    change(doc)
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def test_edited_run_is_refused(tmp_path):
+    root = store.open_store(tmp_path / "store")
+    run = _store_run(root, _run(FakeEngine({REPO: ([_dep("5.0")], "COMPLETE")}), FakeGitHub(), 19))
+
+    def drop_findings(doc):
+        doc["repositories"][0]["findings"] = []
+
+    _rewrite_run(root, run["run_id"], drop_findings)
+    with pytest.raises(ValueError, match="changed after it was stored"):
+        store.load_run(root)
+
+
+def test_rehashed_edit_is_caught_by_the_index(tmp_path):
+    root = store.open_store(tmp_path / "store")
+    run = _store_run(root, _run(FakeEngine({REPO: ([_dep("5.0")], "COMPLETE")}), FakeGitHub(), 19))
+
+    def edit_and_rehash(doc):
+        doc["repositories"][0]["findings"] = []
+        doc[store.HASH_FIELD] = store.content_hash(doc)
+
+    _rewrite_run(root, run["run_id"], edit_and_rehash)
+    with pytest.raises(ValueError, match="store index"):
+        store.load_run(root)
+
+
+def test_removed_hash_is_refused(tmp_path):
+    root = store.open_store(tmp_path / "store")
+    run = _store_run(root, _run(FakeEngine({REPO: ([_dep("5.0")], "COMPLETE")}), FakeGitHub(), 19))
+    _rewrite_run(root, run["run_id"], lambda doc: doc.pop(store.HASH_FIELD))
+    with pytest.raises(ValueError, match="lost its content hash"):
+        store.load_run(root)
+
+
+def test_run_stored_before_hashes_loads_as_not_recorded(tmp_path):
+    root = store.open_store(tmp_path / "store")
+    legacy = {"run_id": "20261219T090000Z", "repositories": []}
+    (root / store.RUNS / "20261219T090000Z.json").write_text(json.dumps(legacy), "utf-8")
+    loaded = store.load_run(root)
+    assert loaded["integrity"] == "not_recorded"
+    assert "no content hash" in review.render(loaded)
 
 
 # --- CW5: review report -------------------------------------------------------
@@ -715,8 +822,44 @@ def test_cli_assess_then_review(tmp_path, monkeypatch):
         cli, ["community-watch", "review", "--store", str(store_dir), "--out", str(out)]
     )
     assert result.exit_code == 0, result.output
-    assert CVE in out.read_text(encoding="utf-8")
+    report = out.read_text(encoding="utf-8")
+    assert CVE in report
+    assert "of a budget of 1000" in report
+    assert "content hash verified against the run file and the store index" in report
     assert {method for method, _, _ in fake.seen} == {"GET"}
+
+
+def test_cli_max_requests_is_applied(tmp_path, monkeypatch):
+    from cli.main import cli
+
+    candidates = tmp_path / "candidates.yaml"
+    candidates.write_text(
+        yaml.safe_dump(
+            {"version": 1, "candidates": [_entry(), _entry(repository="example-org/later")]},
+            default_flow_style=False,
+        ),
+        encoding="utf-8",
+    )
+    fake = FakeGitHub()
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setattr(cw_cli, "_gh", lambda _token: fake.client())
+    monkeypatch.setattr(
+        cw_cli,
+        "_engine",
+        lambda: FakeEngine(
+            {REPO: ([_dep("5.0")], "COMPLETE"), "example-org/later": ([_dep("5.0")], "COMPLETE")}
+        ).engine(),
+    )
+    result = CliRunner().invoke(
+        cli,
+        [
+            "community-watch", "assess", "--candidates", str(candidates),
+            "--store", str(tmp_path / "store"), "--max-requests", "2",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "request budget (2) was spent" in result.output
+    assert len(fake.seen) == 2
 
 
 def test_cli_rejects_an_invalid_candidate_list(tmp_path):

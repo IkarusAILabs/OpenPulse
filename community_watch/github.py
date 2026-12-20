@@ -12,6 +12,13 @@ spent, every later call fails at once with :class:`RateLimited`, so the
 callers record ``insufficient_evidence`` instead of hammering the API.
 Search is paced to GitHub's 30 requests per minute for an authenticated
 client.
+
+A run can also carry a request budget (``max_requests``, THREAT_MODEL T7
+and T13). Once this client has sent that many requests, every later call
+fails at once with :class:`BudgetExhausted`, exactly as after a rate
+limit. The budget counts this client's requests only: the engine's own
+reads (``core.github_reader``, ``core.discovery``) are bounded by their
+existing file, byte and target caps.
 """
 
 from __future__ import annotations
@@ -28,6 +35,8 @@ from core.github_reader import GITHUB_API
 #: Seconds between search requests: GitHub allows 30 a minute with a token.
 SEARCH_INTERVAL = 2.1
 DEFAULT_TIMEOUT = 20.0
+#: Default per-run request budget for ``community-watch assess``.
+DEFAULT_MAX_REQUESTS = 1000
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 
 #: Classic-token scopes that can write. A fine-grained token sends no
@@ -44,6 +53,10 @@ class RateLimited(GitHubReadError):
     """GitHub's rate limit is spent; no further request is sent this run."""
 
 
+class BudgetExhausted(GitHubReadError):
+    """The run's request budget is spent; no further request is sent this run."""
+
+
 class ReadOnlyGitHub:
     """GitHub REST reads, GET only, with pacing and a request count."""
 
@@ -56,6 +69,7 @@ class ReadOnlyGitHub:
         search_interval: float = SEARCH_INTERVAL,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        max_requests: int | None = None,
     ) -> None:
         headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
         if token:
@@ -69,6 +83,9 @@ class ReadOnlyGitHub:
         self._last_search: float | None = None
         self.requests = 0
         self.rate_limited = False
+        #: The most requests this client sends (None: no budget of its own).
+        self.max_requests = max_requests
+        self.budget_exhausted = False
         #: Scopes of a classic token, from the first response that names them.
         self.token_scopes: list[str] | None = None
 
@@ -107,6 +124,9 @@ class ReadOnlyGitHub:
             raise GitHubReadError(f"refused path {path!r}: API-relative paths only")
         if self.rate_limited:
             raise RateLimited("GitHub rate limit reached earlier in this run")
+        if self.max_requests is not None and self.requests >= self.max_requests:
+            self.budget_exhausted = True
+            raise BudgetExhausted(f"request budget of {self.max_requests} spent in this run")
         if path.startswith("/search/"):
             self._pace()
         self.requests += 1

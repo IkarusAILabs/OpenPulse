@@ -2,7 +2,7 @@
 
 Status words: **Implemented**, **Partial**, **Planned**, **Experimental**, **Not supported**.
 
-**As of 2026-12-19:** decision 26 approved Phase 1. Its code is in `community_watch/` with offline tests in `tests/test_community_watch.py`. It has **not yet been run against a real pilot list**: no candidate list has been chosen, and no finding about any third-party repository exists. The reused engine capabilities are listed with their verified status in `ASSESSMENT.md` §2.
+**As of 2026-12-20:** decision 26 approved Phase 1. Its code is in `community_watch/` with offline tests in `tests/test_community_watch.py`. It has **not yet been run against a real pilot list**: no candidate list has been chosen, and no finding about any third-party repository exists. The reused engine capabilities are listed with their verified status in `ASSESSMENT.md` §2.
 
 | Item | Status | Where |
 |---|---|---|
@@ -16,8 +16,8 @@ Status words: **Implemented**, **Partial**, **Planned**, **Experimental**, **Not
 | CW6 offline tests: each result class, false-positive cases, end-to-end batch, idempotency, "no write call", hostile text | Implemented | `tests/test_community_watch.py` |
 | CW7 docs: `DISCOVERY.md`, `RISK_METHODOLOGY.md`, `OPERATIONS.md` | Implemented | this folder |
 | GET-only GitHub client, rate-limit stop, search pacing, write-scope warning | Implemented | `community_watch/github.py` |
-| Per-run request budget (THREAT_MODEL T7, T13) | Partial: `--max-repositories`, the engine's file and target caps, and a hard stop at GitHub's rate limit; no separate request-count budget | |
-| Content hashes on stored runs (THREAT_MODEL T11) | Partial: atomic writes under a lock, one immutable file per run; no content hash yet | |
+| Per-run request budget (THREAT_MODEL T7, T13) | Implemented: `--max-requests` (default 1000) for Community Watch's own GitHub client, with `--max-repositories`, the engine's file and target caps, and a hard stop at GitHub's rate limit. The engine's inventory and discovery reads are bounded by those caps, not counted in the budget | `community_watch/github.py`, `OPERATIONS.md` |
+| Content hashes on stored runs (THREAT_MODEL T11) | Implemented: atomic writes under a lock, one file per run with a JCS SHA-256 content hash, the same hash in the index, verified when a run is loaded. Not keyed: it does not resist someone who can rewrite the whole store | `community_watch/store.py`, `OPERATIONS.md` |
 | Lifecycle findings per dependency from endoflife.date | Not supported in `assess`: lifecycle facts come from events (`discover`, `--event`) (`RISK_METHODOLOGY.md`, Known limits) | |
 | Report drafts and approval records | Planned (Phase 2, not approved) | |
 | Remediation tracking beyond `already_fixed` | Planned (Phase 3, not approved) | |
