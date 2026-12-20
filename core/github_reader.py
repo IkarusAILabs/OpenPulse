@@ -821,7 +821,7 @@ def discovery_scope(
         "commit": commit,
         "file_patterns": list(DISCOVERY_PATTERNS),
         "recognised_not_read": sorted(UNSUPPORTED_DEPENDENCY_FILES)
-        + ["package.json (without package-lock.json)"],
+        + ["package.json (without package-lock.json or pnpm-lock.yaml)"],
         "skipped_directories": skipped,
         "tree_entries": discovery.tree_entries,
         "limits": {
