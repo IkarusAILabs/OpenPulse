@@ -420,6 +420,10 @@ Thank you to everyone moving OpenPulse forward:
 - **[@chiragjangiir](https://github.com/chiragjangiir)** — `python -m cli` for MCP clients ([#146](https://github.com/IkarusAILabs/OpenPulse/pull/146)), a valid deterministic CycloneDX `serialNumber` ([#147](https://github.com/IkarusAILabs/OpenPulse/pull/147)), one shared decorator for the GitHub token options ([#149](https://github.com/IkarusAILabs/OpenPulse/pull/149)), and the Composer and NuGet lockfile readers ([#343](https://github.com/IkarusAILabs/OpenPulse/pull/343)).
 - **[@Tejas5405](https://github.com/Tejas5405)** — the shared parser cap for repository blobs ([#148](https://github.com/IkarusAILabs/OpenPulse/pull/148), completed in [#220](https://github.com/IkarusAILabs/OpenPulse/pull/220)).
 - **[@SatriaBagusNurhadianto](https://github.com/SatriaBagusNurhadianto)** — catalog alias and Docker-image collisions fail loudly ([#151](https://github.com/IkarusAILabs/OpenPulse/pull/151), completed in [#219](https://github.com/IkarusAILabs/OpenPulse/pull/219)).
+- **[@iannini25](https://github.com/iannini25)** — the `uv.lock`, `Pipfile.lock` and `pnpm-lock.yaml` (versions 6 and 9) readers ([#393](https://github.com/IkarusAILabs/OpenPulse/pull/393), [#405](https://github.com/IkarusAILabs/OpenPulse/pull/405), [#406](https://github.com/IkarusAILabs/OpenPulse/pull/406)), the revision of the SBOM lifecycle design note that keeps active support apart from end of support ([#404](https://github.com/IkarusAILabs/OpenPulse/pull/404)), and the Phase 16 A6 status update ([#414](https://github.com/IkarusAILabs/OpenPulse/pull/414)).
+- **[@flaviomartil](https://github.com/flaviomartil)** — the first draft of the SBOM lifecycle fields design note ([#402](https://github.com/IkarusAILabs/OpenPulse/pull/402)).
+- **[@Pybsama](https://github.com/Pybsama)** — an offline test and MCP guide text for active support versus end of life in `project_lifecycle` ([#413](https://github.com/IkarusAILabs/OpenPulse/pull/413)).
+- **[@rajvveer](https://github.com/rajvveer)** — repository inspection examples aligned with the supported lockfiles ([#423](https://github.com/IkarusAILabs/OpenPulse/pull/423)).
 
 ## License
 
