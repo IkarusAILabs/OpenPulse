@@ -3005,7 +3005,8 @@ def _load_check_inputs(
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock) — "
+    help="Lockfile (package-lock.json / pnpm-lock.yaml / poetry.lock / uv.lock / Pipfile.lock / "
+    "Cargo.lock / composer.lock / packages.lock.json) — "
     "pinned entries only, "
     "composable with --watchlist/--sbom/--spdx",
 )
@@ -3386,7 +3387,8 @@ def check(
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock) — "
+    help="Lockfile (package-lock.json / pnpm-lock.yaml / poetry.lock / uv.lock / Pipfile.lock / "
+    "Cargo.lock / composer.lock / packages.lock.json) — "
     "pinned entries only, "
     "composable with --watchlist/--sbom/--spdx",
 )
@@ -3543,7 +3545,8 @@ def digest(
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock) — "
+    help="Lockfile (package-lock.json / pnpm-lock.yaml / poetry.lock / uv.lock / Pipfile.lock / "
+    "Cargo.lock / composer.lock / packages.lock.json) — "
     "pinned entries only, "
     "composable with --watchlist/--sbom/--spdx",
 )
@@ -3733,7 +3736,8 @@ def _warnings_gate(built, fail_on, inspections) -> None:
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock), "
+    help="Lockfile (package-lock.json / pnpm-lock.yaml / poetry.lock / uv.lock / Pipfile.lock / "
+    "Cargo.lock / composer.lock / packages.lock.json), "
     "pinned entries only",
 )
 @click.option(
@@ -4353,7 +4357,8 @@ def sweep(store, projects, out, history_key_file=None, history_previous_keys_fil
 @click.option(
     "--lockfile",
     type=click.Path(exists=True),
-    help="package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock",
+    help="package-lock.json / pnpm-lock.yaml / poetry.lock / uv.lock / Pipfile.lock / "
+    "Cargo.lock / composer.lock / packages.lock.json",
 )
 @click.option(
     "--manifest",
