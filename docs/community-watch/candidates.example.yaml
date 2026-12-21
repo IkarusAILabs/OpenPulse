@@ -1,0 +1,20 @@
+# Community Watch candidate list: the format, with fictional entries.
+#
+# The real pilot list is chosen by a reviewer (DISCOVERY.md) and kept in a
+# file the operator names with --candidates. These two repositories do not
+# exist; do not assess them.
+version: 1
+candidates:
+  - repository: example-org/agent-kit        # owner/name only, never a URL
+    category: agent-framework                # agent-framework, mcp-server, ai-coding-tool,
+                                             # llm-application, ml-library or other
+    reason: >-
+      Agent framework that several MCP servers in the pilot depend on;
+      Python and npm lockfiles at the repository root.
+    added_by: reviewer-handle                # who decided to include it
+    added_on: 2026-12-19
+  - repository: example-org/mcp-files
+    category: mcp-server
+    reason: MCP server with a committed package-lock.json.
+    added_by: reviewer-handle
+    added_on: 2026-12-19

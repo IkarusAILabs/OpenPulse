@@ -3006,7 +3006,8 @@ def _load_check_inputs(
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock) — "
+    help="Lockfile (package-lock.json / pnpm-lock.yaml / poetry.lock / uv.lock / Pipfile.lock / "
+    "Cargo.lock / composer.lock / packages.lock.json) — "
     "pinned entries only, "
     "composable with --watchlist/--sbom/--spdx",
 )
@@ -3387,7 +3388,8 @@ def check(
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock) — "
+    help="Lockfile (package-lock.json / pnpm-lock.yaml / poetry.lock / uv.lock / Pipfile.lock / "
+    "Cargo.lock / composer.lock / packages.lock.json) — "
     "pinned entries only, "
     "composable with --watchlist/--sbom/--spdx",
 )
@@ -3544,7 +3546,8 @@ def digest(
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock) — "
+    help="Lockfile (package-lock.json / pnpm-lock.yaml / poetry.lock / uv.lock / Pipfile.lock / "
+    "Cargo.lock / composer.lock / packages.lock.json) — "
     "pinned entries only, "
     "composable with --watchlist/--sbom/--spdx",
 )
@@ -3734,7 +3737,8 @@ def _warnings_gate(built, fail_on, inspections) -> None:
     "--lockfile",
     "lockfile",
     type=click.Path(exists=True),
-    help="Lockfile (package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock), "
+    help="Lockfile (package-lock.json / pnpm-lock.yaml / poetry.lock / uv.lock / Pipfile.lock / "
+    "Cargo.lock / composer.lock / packages.lock.json), "
     "pinned entries only",
 )
 @click.option(
@@ -4354,7 +4358,8 @@ def sweep(store, projects, out, history_key_file=None, history_previous_keys_fil
 @click.option(
     "--lockfile",
     type=click.Path(exists=True),
-    help="package-lock.json / poetry.lock / uv.lock / Pipfile.lock / Cargo.lock",
+    help="package-lock.json / pnpm-lock.yaml / poetry.lock / uv.lock / Pipfile.lock / "
+    "Cargo.lock / composer.lock / packages.lock.json",
 )
 @click.option(
     "--manifest",
@@ -4461,3 +4466,10 @@ def discover(
         f"osv: {result.advisories} advisory record(s) for {len(result.bundles)} package(s)"
         + (f" -> check --raw-bundle-dir {bundle_dir}" if result.bundles else "")
     )
+
+
+# Community Watch pilot (decision 26): its own package, read-only, registered
+# here so `openpulse community-watch` exists; nothing in core/ imports it.
+from community_watch.cli import community_watch_group  # noqa: E402
+
+cli.add_command(community_watch_group)

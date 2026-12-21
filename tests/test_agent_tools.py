@@ -129,6 +129,23 @@ def test_project_lifecycle_lists_supported_cycles():
     }
 
 
+def test_project_lifecycle_reports_active_support_separately_from_eol():
+    cycles = [
+        {"cycle": "17", "eol": "2029-11-08", "support": True},
+        {"cycle": "16", "eol": "2028-11-09", "support": "2025-11-13"},
+        {"cycle": "15", "eol": "2027-11-11"},
+    ]
+    lookups = Lookups(fetch=lambda slug: {"endoflife": cycles})
+    out = project_lifecycle("postgres", lookups=lookups, today=TODAY)
+
+    assert {c["cycle"]: c["active_support"] for c in out["cycles"]} == {
+        "17": "active",
+        "16": "ended",
+        "15": "unknown",
+    }
+    assert out["supported_cycles"] == ["17", "16", "15"]
+
+
 def test_advisories_are_summarized_version_specific_first():
     from collectors.osv.collector import parse_vulns
 
