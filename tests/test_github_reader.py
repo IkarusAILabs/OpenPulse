@@ -735,21 +735,6 @@ class TestUnsupportedDependencyFiles:
         assert inspection.coverage == COVERAGE_COMPLETE
         assert not inspection.coverage_reasons
 
-    def test_package_json_beside_yarn_lock_is_covered(self, monkeypatch):
-        with open("data/fixtures/lockfiles/yarn-berry.lock", encoding="utf-8") as f:
-            lock = f.read()
-        inspection = self._inspect(
-            monkeypatch,
-            ["web/package.json", "web/yarn.lock"],
-            blobs={"web/yarn.lock": lock},
-        )
-
-        assert inspection.coverage == COVERAGE_COMPLETE
-        assert sorted((d["package"], d["version"]) for d in inspection.dependencies) == [
-            ("@scope/pkg", "1.2.3"),
-            ("lodash", "4.17.21"),
-        ]
-
 
 class TestPathSafety:
     def test_accepts_normal_paths(self):

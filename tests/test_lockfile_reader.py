@@ -938,3 +938,101 @@ class TestYarnLock:
         lock.write_text("# yarn lockfile v1\n", encoding="utf-8")
         with pytest.raises(ValueError, match="no dependency blocks"):
             read_lockfile(str(lock))
+
+    @staticmethod
+    def _v1(tmp_path, *blocks):
+        lock = tmp_path / "yarn.lock"
+        lock.write_text("# yarn lockfile v1\n\n\n" + "\n".join(blocks), encoding="utf-8")
+        deps, skipped, fmt = read_lockfile(str(lock))
+        assert fmt == "yarn"
+        return [(d["package"], d["version"]) for d in deps], skipped
+
+    @pytest.mark.parametrize(
+        "header",
+        [
+            '"local-utils@file:./packages/utils"',
+            '"local-utils@link:./packages/utils"',
+            '"local-utils@./packages/utils"',
+            '"local-utils@git+ssh://git@github.com/acme/local-utils.git"',
+            "local-utils@acme/local-utils",
+            '"local-utils@https://example.com/local-utils.tgz"',
+            "local-utils@^1.0.0",
+        ],
+    )
+    def test_v1_entry_without_a_registry_tarball_is_skipped(self, tmp_path, header):
+        """A local package must never be checked as the public npm name."""
+        pins, skipped = self._v1(tmp_path, f'{header}:\n  version "1.0.0"\n')
+        assert pins == []
+        assert len(skipped) == 1
+        assert "local-utils" in skipped[0]
+
+    @pytest.mark.parametrize(
+        "resolved",
+        [
+            "https://registry.yarnpkg.com/other/-/other-1.0.0.tgz",
+            "https://registry.yarnpkg.com/pkg/-/../../other/-/other-1.0.0.tgz",
+            "https://registry.yarnpkg.com.evil.example/pkg/-/pkg-1.0.0.tgz",
+            "https://registry.yarnpkg.com@evil.example/pkg/-/pkg-1.0.0.tgz",
+            "https://npm.pkg.github.com/pkg/-/pkg-1.0.0.tgz",
+            "https://[broken/pkg/-/pkg-1.0.0.tgz",
+        ],
+    )
+    def test_v1_tarball_of_another_package_or_host_is_skipped(self, tmp_path, resolved):
+        pins, skipped = self._v1(
+            tmp_path, f'pkg@^1.0.0:\n  version "1.0.0"\n  resolved "{resolved}"\n'
+        )
+        assert pins == []
+        assert len(skipped) == 1
+
+    def test_v1_alias_is_read_under_its_registry_name(self, tmp_path):
+        base = "https://registry.yarnpkg.com"
+        pins, skipped = self._v1(
+            tmp_path,
+            '"string-width-cjs@npm:string-width@^4.2.0":\n  version "4.2.3"\n'
+            f'  resolved "{base}/string-width/-/string-width-4.2.3.tgz#269c"\n',
+            '"core@npm:@babel/core@^7.0.0":\n  version "7.24.7"\n'
+            f'  resolved "{base}/@babel%2fcore/-/core-7.24.7.tgz"\n',
+        )
+        assert pins == [("string-width", "4.2.3"), ("@babel/core", "7.24.7")]
+        assert skipped == []
+
+    def test_v1_dependency_named_version_is_not_the_entry_version(self, tmp_path):
+        pins, _ = self._v1(
+            tmp_path,
+            'pkg@^1.0.0:\n  version "1.0.0"\n'
+            '  resolved "https://registry.yarnpkg.com/pkg/-/pkg-1.0.0.tgz"\n'
+            '  dependencies:\n    version "^9.9.9"\n',
+        )
+        assert pins == [("pkg", "1.0.0")]
+
+    @pytest.mark.parametrize(
+        ("resolution", "kept"),
+        [
+            ("pkg@npm:1.0.0", True),
+            (
+                "pkg@npm:1.0.0::__archiveUrl="
+                "https%3A%2F%2Fregistry.npmjs.org%2Fpkg%2F-%2Fpkg-1.0.0.tgz",
+                True,
+            ),
+            (
+                "pkg@npm:1.0.0::__archiveUrl="
+                "https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2Fpkg%2F1.0.0%2Fabc",
+                False,
+            ),
+            ("pkg@npm:2.0.0", False),
+            ("pkg@patch:pkg@npm%3A1.0.0#~/.yarn/patches/pkg.patch", False),
+        ],
+    )
+    def test_berry_reads_only_public_registry_resolutions(self, tmp_path, resolution, kept):
+        lock = tmp_path / "yarn.lock"
+        lock.write_text(
+            "__metadata:\n  version: 8\n\n"
+            f'"alias@npm:pkg@^1.0.0":\n  version: 1.0.0\n  resolution: "{resolution}"\n'
+            "  checksum: 10c0/abcd\n",
+            encoding="utf-8",
+        )
+        deps, skipped, fmt = read_lockfile(str(lock))
+        assert fmt == "yarn"
+        assert [(d["package"], d["version"]) for d in deps] == ([("pkg", "1.0.0")] if kept else [])
+        assert len(skipped) == (0 if kept else 1)
+        assert lockfile_digests(str(lock)) == {}

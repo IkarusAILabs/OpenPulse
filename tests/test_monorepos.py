@@ -84,7 +84,7 @@ def test_a_package_json_the_lockfile_does_not_list_is_not_inspected(monkeypatch)
     assert inspection.coverage == COVERAGE_PARTIAL
     assert inspection.coverage_reasons == [
         "tools/script/package.json: dependency file not supported; its dependencies were not "
-        "inspected (no package-lock.json, pnpm-lock.yaml, or yarn.lock beside it)"
+        "inspected (no package-lock.json, pnpm-lock.yaml or yarn.lock beside it)"
     ]
 
 
