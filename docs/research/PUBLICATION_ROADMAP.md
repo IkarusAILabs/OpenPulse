@@ -27,7 +27,7 @@ Status: proposed; the owner confirms or removes each item.
 Every research item that is still open in either repository waits on one of two things:
 
 - **an owner-only step** (an account, a signature, a decision), or
-- **two people who can label independently**, plus someone to adjudicate.
+- **two people who can label independently** and settle their disagreements by recorded discussion (no third person is needed since 2026-12-21; see §3).
 
 None waits on code. The 13 OpenPulse releases did not move a paper, and more releases will not.
 
@@ -80,6 +80,8 @@ Three rules follow. SafeAI already has them; OpenPulse adopts them:
 
 `evaluation/REGISTRATION.md` offers the TR-2026-01 protocol to "independent teams, who register it in their own name". In two weeks nobody has taken it, and an outside team has little reason to run a protocol for a tool it does not know.
 
+**Amended 2026-12-21:** paper A's ratings and SafeAI's studies run with two people, the author and one co-author who takes no part in building either tool. There is no separate adjudicator: disagreements are settled by recorded discussion, κ is computed before it, and results are also reported from the independent person's answers alone (`papers/prevalence/PROTOCOL.md` amendment 2; SafeAI `docs/research/CREDIBILITY_TRACK.md` Rule 2). Each paper says that one of the two is the author. The plan below is the earlier one.
+
 **Revised:** recruit two annotators and one adjudicator as **co-authors who take no part in building either tool**, and say so in each paper. Authorship is agreed in writing before any result is seen and does not depend on the outcome; annotators work blind to the tool's output where the protocol requires it. (Since #367 the R-A2 protocol is set aside; the route below serves paper A's ratings and SafeAI's studies.) This is the ordinary standard for labelled-data studies. The open protocol stays open; it is no longer the only route.
 
 One recruitment serves every row of the second table in §1. Where to look, in order:
@@ -96,7 +98,7 @@ Write the offer down before asking: what is labelled, the hours expected, and wh
 |---|---|---|---|---|---|
 | A | **Prevalence of upstream source changes** (6,000 packages; npm, PyPI, Go) | OpenPulse `papers/prevalence/` | One rater who is not the author | §6 ratings; Discussion; one `[RESULT]` placeholder; raw data on Zenodo | *Empirical Software Engineering* (journal, no deadline) |
 | B | **Track T study, Part A** (star-history, package indicators, provenance coverage) | OpenPulse | No: labels are StarScout's and OSV's | Decisions 17 and 18; DOI; freeze tag; one run | Technical report first; venue chosen from the result |
-| C | **Agent authority evidence, measured** (census C-5, change study C-2, incident replay C-3, corpus C-1) | SafeAI | Two labellers and an adjudicator | C-2 run (machine), then labelling; C-5 check; C-3 verification; C-4 protocol | Technical report first (credibility Phase 3 exit); then MSR or ESEM, or a security venue, by the result |
+| C | **Agent authority evidence, measured** (census C-5, change study C-2, incident replay C-3, corpus C-1) | SafeAI | Two labellers, one of them not the author | C-2 run (machine), then labelling; C-5 check; C-3 verification; C-4 protocol | Technical report first (credibility Phase 3 exit); then MSR or ESEM, or a security venue, by the result |
 | D | ~~**TR-2026-01, journal version**~~ **SET ASIDE 2026-11-29** (#367) | OpenPulse | — | Resumes only by owner decision; the technical report stays published | — |
 | X-4 | **Auditing our own evidence** (experience report; SafeAI `docs/research/PUBLICATIONS.md`) | Both | No | Draft from committed evidence | FSE 2027 Industry Papers (23 Jan 2027) or Ideas, Visions and Reflections (12 Feb 2027) |
 | E | **Combined authority and dependency evidence** (M9, flagship) | Both | Yes | Stays deferred until C and D have published numbers | — |
