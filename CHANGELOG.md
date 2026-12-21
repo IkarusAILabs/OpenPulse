@@ -2,7 +2,14 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
-## Unreleased
+## 0.25.0 "More Lockfiles" — 2026-12-21
+
+Four more lockfile formats for npm and PyPI, a fix for a misread endoflife.date field, and the read-only Community Watch pilot. No evidence-contract version change.
+
+### Upgrade notes
+
+- **Repositories that read PARTIAL may now read COMPLETE.** `uv.lock`, `Pipfile.lock`, `pnpm-lock.yaml` and `yarn.lock` were recognised but not read; their packages are now checked, so a run can report findings, and a `--fail-on` gate can fail, where the file was skipped before.
+- **Fewer, and some new, end-of-support findings.** Lines with `support: true` no longer get one; lines with `support: false` now get one without a date.
 
 ### Added
 

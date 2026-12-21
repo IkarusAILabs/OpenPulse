@@ -51,7 +51,7 @@ What makes the evidence usable:
 **For AI coding agents.** `openpulse mcp` is an [MCP](https://modelcontextprotocol.io) server, so Claude Code, Cursor, Copilot and other clients can ask before they change a dependency:
 
 ```bash
-pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.24.1"
+pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.25.0"
 claude mcp add openpulse -- openpulse mcp      # Claude Code
 ```
 
@@ -93,7 +93,7 @@ permissions:
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with: {persist-credentials: false}
-  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.24.1
+  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.25.0
     with:
       manifest: requirements.txt
       fail-on: action        # fail only on ACTION/CRITICAL upstream findings
@@ -205,6 +205,13 @@ The full list, including what an attacker with write access to local history can
 - **Quality:** more than 2,100 offline tests (count reported by CI), `ruff` clean, CI on Linux and Windows with CodeQL, pip-audit, a lock-drift check, a deterministic SBOM and a secret tripwire. Every install is hash-checked against complete locks.
 
 ## What's new
+
+**v0.25.0 "More Lockfiles":** four more lockfile formats, and a lifecycle misreading fixed.
+
+- **New readers:** `uv.lock`, `Pipfile.lock`, `pnpm-lock.yaml` (versions 6 and 9) and `yarn.lock` (v1 and Berry). Local, git and private-registry entries are skipped with a reason where the lockfile shows them, never checked as a public package of the same name.
+- **Active support read correctly:** endoflife.date's `support: true` means support is ongoing. Current lines such as React 19 are no longer reported as support ended.
+- **Community Watch pilot:** `openpulse community-watch` assesses a curated list of repositories, read-only, into a private report. Not yet run on a real list.
+- **New guide:** [a first check in 10 minutes](docs/GETTING_STARTED.md).
 
 **v0.24.1:** in the change evidence, a file SafeAI lists that `attest` did not read (such as `package.json` beside its lockfile) is `not_compared`, no longer `only_safeai`; the first end-to-end run with SafeAI is recorded as a test.
 
