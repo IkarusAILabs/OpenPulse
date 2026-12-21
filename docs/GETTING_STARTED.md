@@ -9,7 +9,7 @@ You'll need Python 3.10 or newer, Git, and internet access for installation. Sta
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install "ikarus-openpulse @ git+https://github.com/IkarusAILabs/OpenPulse@v0.24.1"
+python -m pip install "ikarus-openpulse @ git+https://github.com/IkarusAILabs/OpenPulse@v0.25.0"
 openpulse check --help
 ```
 
@@ -22,7 +22,7 @@ If your shell can't find `openpulse`, confirm that the virtual environment is ac
 A lockfile is the file your package manager writes to record the versions it resolved. Start with two small practice files that are already in this repository: the [Poetry lockfile](../data/fixtures/lockfiles/poetry.lock) is your dependency list, and the [Django end-of-support fixture](../data/fixtures/django-eol/event.json) is the recorded upstream event to check against.
 
 ```bash
-git clone --depth 1 --branch v0.24.1 https://github.com/IkarusAILabs/OpenPulse.git openpulse-example
+git clone --depth 1 --branch v0.25.0 https://github.com/IkarusAILabs/OpenPulse.git openpulse-example
 cd openpulse-example
 openpulse check --lockfile data/fixtures/lockfiles/poetry.lock \
   --event data/fixtures/django-eol/event.json --replay --ledger '' --webhook ''
