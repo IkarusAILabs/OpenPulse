@@ -31,7 +31,7 @@ candidates:
 For the pilot, about 20 repositories:
 
 - **AI-native and early:** agent frameworks, MCP servers, AI coding tools and LLM applications whose maintainers are unlikely to have dependency-review processes yet.
-- **Checkable:** a committed lockfile OpenPulse reads (`package-lock.json`, `pnpm-lock.yaml`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `Cargo.lock`, `composer.lock`, `packages.lock.json`, `go.sum`) or an SBOM. A repository with only `yarn.lock`, `bun.lock` or `setup.py` inspects PARTIAL and makes few findings worth review.
+- **Checkable:** a committed lockfile OpenPulse reads (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `Cargo.lock`, `composer.lock`, `packages.lock.json`, `go.sum`) or an SBOM. A repository with only `bun.lock` or `setup.py` inspects PARTIAL and makes few findings worth review.
 - **Active:** recent commits and an open issue tracker. An archived repository is skipped at run time.
 - **Not a popularity contest:** stars are not a criterion and are not recorded.
 - **Write the reason:** a reviewer later reading the run should see why each repository was there.

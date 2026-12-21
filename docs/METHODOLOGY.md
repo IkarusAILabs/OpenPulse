@@ -555,12 +555,16 @@ today that needs `--fail-on-partial`.
 Monorepos (v0.18.0 S5): every member is found and read, or listed as not
 inspected. `packages/`, the conventional monorepo directory, is searched;
 only NuGet's restore folder under it (`packages/<Id>.<version>/`) is
-skipped. A `package-lock.json` or `pnpm-lock.yaml` covers the `package.json`
-in the same directory. An npm workspace's `package-lock.json` also covers
+skipped. A `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock` covers the
+`package.json` in the same directory. An npm workspace's `package-lock.json` also covers
 the members it lists. A `package.json` with neither form of coverage is
-listed as not inspected. pnpm workspace members are not yet covered
-through a root `pnpm-lock.yaml`, so in a pnpm monorepo each member's
-`package.json` makes coverage PARTIAL. OpenPulse reads `uv.lock` and `Pipfile.lock`
+listed as not inspected. pnpm and Yarn workspace members are not yet covered
+through a root `pnpm-lock.yaml` or `yarn.lock`, so in such a monorepo each
+member's `package.json` makes coverage PARTIAL. pnpm and Yarn Berry (v2+)
+lockfiles usually don't record which registry a package came from (it is set
+in `.npmrc` or `.yarnrc.yml`), so a package from a private default registry
+is read as the public npm package of the same name; Yarn v1 records the URL
+of each tarball, and anything not from the public registry is skipped. OpenPulse reads `uv.lock` and `Pipfile.lock`
 wherever it finds them in the search scope. A Cargo
 workspace root is read (`[workspace.dependencies]`, or a note for a
 virtual manifest that declares none), as are its members and Cargo.lock.

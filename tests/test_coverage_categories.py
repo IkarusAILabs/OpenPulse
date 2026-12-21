@@ -14,7 +14,7 @@ from tests.test_check import _patch_inspection
 # Each reason template github_reader writes, as it writes it.
 TEMPLATES = {
     "repository tree truncated by GitHub": "truncated tree",
-    f"yarn.lock: {github_reader.UNSUPPORTED_REASON}": "unsupported dependency files",
+    f"bun.lock: {github_reader.UNSUPPORTED_REASON}": "unsupported dependency files",
     f"web/package.json: {github_reader.UNSUPPORTED_REASON} (no package-lock.json beside it)": (
         "unsupported dependency files"
     ),
@@ -44,7 +44,7 @@ def test_every_reader_template_has_its_category(reason, expected):
 def test_the_templates_above_are_the_reader_s(monkeypatch):
     """Drive the reader into each discovery template, so a reworded one fails here."""
     paths = [
-        ("yarn.lock", 10),
+        ("bun.lock", 10),
         ("web/package.json", 10),
         ("big/poetry.lock", github_reader.MAX_BLOB_BYTES + 1),
         ("requirements.txt", 20),

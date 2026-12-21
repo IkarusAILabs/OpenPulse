@@ -14,7 +14,7 @@ inputs:
   lockfile:
     description: >-
       package-lock.json / poetry.lock / uv.lock / Cargo.lock / Pipfile.lock / pnpm-lock.yaml /
-      composer.lock / packages.lock.json path
+      yarn.lock / composer.lock / packages.lock.json path
     required: false
     default: ''
   sbom:

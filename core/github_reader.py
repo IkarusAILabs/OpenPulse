@@ -115,6 +115,7 @@ SUPPORTED_LOCKFILES = {
     "uv.lock",
     "Pipfile.lock",
     "pnpm-lock.yaml",
+    "yarn.lock",
 }
 
 SUPPORTED_SBOMS = {
@@ -134,7 +135,6 @@ SUPPORTED_INVENTORIES = {
 # each one as a skip reason so coverage degrades to PARTIAL instead of a
 # repository built on them reading COMPLETE (unknown stays unknown).
 UNSUPPORTED_DEPENDENCY_FILES = {
-    "yarn.lock",
     "Pipfile",
     "bun.lock",
     "bun.lockb",
@@ -602,7 +602,7 @@ def _unsupported_reason(path: str, node_lock_dirs: set[str]) -> str | None:
     """Why a recognised but unreadable dependency file was not inspected.
 
     Returns None for files that are not dependency files. ``package.json``
-    is read through the npm or pnpm lockfile beside it, so it is only
+    is read through the npm, pnpm or Yarn lockfile beside it, so it is only
     reported when that lockfile is absent. Requirements variants are read
     (v0.18.0 S2) and never reach here.
     """
@@ -612,7 +612,10 @@ def _unsupported_reason(path: str, node_lock_dirs: set[str]) -> str | None:
     if filename == "package.json":
         if directory in node_lock_dirs:
             return None
-        return f"{path}: {UNSUPPORTED_REASON} (no package-lock.json or pnpm-lock.yaml beside it)"
+        return (
+            f"{path}: {UNSUPPORTED_REASON} "
+            "(no package-lock.json, pnpm-lock.yaml or yarn.lock beside it)"
+        )
     return None
 
 
@@ -692,7 +695,8 @@ def discover_dependency_files(
     node_lock_dirs = npm_lock_dirs | {
         e.get("path", "").rpartition("/")[0]
         for e in entries
-        if e.get("type") == "blob" and e.get("path", "").rpartition("/")[2] == "pnpm-lock.yaml"
+        if e.get("type") == "blob"
+        and e.get("path", "").rpartition("/")[2] in {"pnpm-lock.yaml", "yarn.lock"}
     }
     paired_lockfiles = {
         e.get("path", "")
@@ -821,7 +825,7 @@ def discovery_scope(
         "commit": commit,
         "file_patterns": list(DISCOVERY_PATTERNS),
         "recognised_not_read": sorted(UNSUPPORTED_DEPENDENCY_FILES)
-        + ["package.json (without package-lock.json or pnpm-lock.yaml)"],
+        + ["package.json (without package-lock.json, pnpm-lock.yaml or yarn.lock)"],
         "skipped_directories": skipped,
         "tree_entries": discovery.tree_entries,
         "limits": {

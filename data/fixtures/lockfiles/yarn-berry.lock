@@ -1,0 +1,23 @@
+__metadata:
+  version: 8
+  cacheKey: 10c0
+
+"@scope/pkg@npm:^1.2.0":
+  version: 1.2.3
+  resolution: "@scope/pkg@npm:1.2.3"
+  checksum: 10c0/abcd
+  languageName: node
+  linkType: hard
+
+"lodash@npm:^4.17.21":
+  version: 4.17.21
+  resolution: "lodash@npm:4.17.21"
+  checksum: 10c0/ef01
+  languageName: node
+  linkType: hard
+
+"my-app@workspace:.":
+  version: 0.0.0-use.local
+  resolution: "my-app@workspace:."
+  languageName: unknown
+  linkType: soft

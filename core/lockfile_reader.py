@@ -1,6 +1,6 @@
 """Lockfile readers - pinned entries become checkable dependencies.
 
-Supported lockfiles, including package-lock.json, pnpm-lock.yaml,
+Supported lockfiles, including package-lock.json, pnpm-lock.yaml, yarn.lock,
 poetry.lock, uv.lock, Pipfile.lock, and Cargo.lock, normalize into the same dependency shapes
 the watchlist and SBOM paths use (`{kind: package, package,
 ecosystem, version}`) and feed `core.risk.check.check_dependency`
@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 import re
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import yaml
 
@@ -576,6 +576,148 @@ _PNPM_PACKAGE = re.compile(
 _PNPM_GROUPS = ("dependencies", "devDependencies", "optionalDependencies")
 _PNPM_LOCAL_REF = ("link:", "workspace:")
 
+_YARN_V1_MARKER = re.compile(r"(?m)^#\s*yarn lockfile v1\b")
+_YARN_BERRY_MARKER = re.compile(r"(?m)^__metadata:\s*$")
+_NPM_NAME_RE = re.compile(r"(?:@[A-Za-z0-9._~-]+/)?[A-Za-z0-9._~-]+")
+_SEMVER_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?")
+_YARN_DESCRIPTOR = re.compile(r"(?P<name>(?:@[^@/\s]+/)?[^@/\s]+)(?:@(?P<range>.*))?")
+_YARN_PUBLIC_HOSTS = frozenset({"registry.yarnpkg.com", "registry.npmjs.org"})
+
+
+def _yarn_v1_name(header: str) -> tuple[str | None, str]:
+    """The registry name a v1 header stands for, or (None, why there is none).
+
+    An npm alias (`alias@npm:real@^1`) is its target. A range with another
+    protocol, a URL or a `user/repo` shorthand has no npm identity.
+    """
+    first = header.split(",", 1)[0].strip().strip("\"'")
+    match = _YARN_DESCRIPTOR.fullmatch(first)
+    if match and (match["range"] or "").startswith("npm:"):
+        match = _YARN_DESCRIPTOR.fullmatch(match["range"].removeprefix("npm:"))
+    if match is None or not _NPM_NAME_RE.fullmatch(match["name"]):
+        return None, "no npm package name"
+    if re.search(r"[:/]", match["range"] or ""):
+        return None, "not a registry range (file, link, git or URL) - identity would be a guess"
+    return match["name"], ""
+
+
+def _yarn_public_path(url: str) -> str | None:
+    """The decoded path of an https URL on the public npm or Yarn registry."""
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return None
+    if parsed.scheme != "https" or parsed.netloc.lower() not in _YARN_PUBLIC_HOSTS:
+        return None
+    return unquote(parsed.path)
+
+
+def _parse_yarn_v1_pins(text: str) -> tuple[LockedDigests, list[str]]:
+    pins: LockedDigests = {}
+    skipped: list[str] = []
+    current_header: str | None = None
+    fields: dict[str, str] = {}
+
+    def flush() -> None:
+        if current_header is None:
+            return
+        name, why = _yarn_v1_name(current_header)
+        version = fields.get("version", "").strip("\"'")
+        integrity = fields.get("integrity", "").strip("\"'")
+        if name is None:
+            skipped.append(f"`{current_header}`: {why}")
+            return
+        if not _SEMVER_RE.fullmatch(version):
+            skipped.append(f"`{name}`: no pinned version - skipped, never range-guessed")
+            return
+        # A local `file:` package has no `resolved`; a private registry has its
+        # own host; a tarball under another name is another package.
+        path = _yarn_public_path(fields.get("resolved", "").strip("\"'"))
+        if path is None:
+            skipped.append(f"`{name}@{version}`: not resolved from the public npm or Yarn registry")
+            return
+        prefix = f"/{name}/-/"
+        if not path.startswith(prefix) or "/" in path[len(prefix) :]:
+            skipped.append(f"`{name}@{version}`: resolved to another package's tarball")
+            return
+        record = pins.setdefault(("npm", name, version), {"integrity": []})
+        if integrity:
+            record["integrity"].extend(integrity.split())
+
+    for raw_line in text.splitlines():
+        if not raw_line.strip() or raw_line.lstrip().startswith("#"):
+            continue
+        if not raw_line[0].isspace() and raw_line.rstrip().endswith(":"):
+            flush()
+            current_header = raw_line.rstrip()[:-1].strip()
+            fields = {}
+            continue
+        # Two spaces are the entry's own fields; deeper lines are its dependencies.
+        if re.match(r"  \S", raw_line):
+            stripped = raw_line.strip()
+            for key in ("version", "resolved", "integrity"):
+                if stripped.startswith(f"{key} "):
+                    fields[key] = stripped[len(key) + 1 :].strip()
+                    break
+    flush()
+    if not pins and not skipped:
+        raise ValueError("yarn.lock v1 contains no dependency blocks")
+    return pins, skipped
+
+
+def _parse_yarn_berry_pins(text: str) -> tuple[LockedDigests, list[str]]:
+    try:
+        doc = yaml.safe_load(text)
+    except (yaml.YAMLError, RecursionError) as error:
+        raise ValueError(f"invalid yarn.lock YAML: {error}") from None
+    if not isinstance(doc, dict) or not isinstance(doc.get("__metadata"), dict):
+        raise ValueError("yarn.lock Berry format requires a `__metadata` mapping")
+    pins: LockedDigests = {}
+    skipped: list[str] = []
+    for key, entry in doc.items():
+        if key == "__metadata":
+            continue
+        if not isinstance(key, str) or not isinstance(entry, dict):
+            skipped.append(f"`{key}`: entry requires a string key and mapping")
+            continue
+        version = entry.get("version")
+        resolution = entry.get("resolution")
+        if not isinstance(version, str) or not _SEMVER_RE.fullmatch(version):
+            skipped.append(f"`{key}`: missing pinned semver version")
+            continue
+        if not isinstance(resolution, str) or "@npm:" not in resolution:
+            skipped.append(f"`{key}`: resolution is not an npm registry package")
+            continue
+        name, reference = resolution.rsplit("@npm:", 1)
+        if not _NPM_NAME_RE.fullmatch(name):
+            skipped.append(f"`{key}`: invalid npm package name `{name}`")
+            continue
+        # Berry binds the tarball URL when the registry serves it from an
+        # unusual place, which is how a private registry shows up here.
+        reference, bound, binding = reference.partition("::")
+        if bound:
+            archive = parse_qs(binding).get("__archiveUrl", [""])[0]
+            if _yarn_public_path(archive) is None:
+                skipped.append(f"`{key}`: archive is not from the public npm or Yarn registry")
+                continue
+        if reference != version:
+            skipped.append(f"`{key}`: resolution `{reference}` is not version `{version}`")
+            continue
+        # `checksum` hashes Yarn's own cache archive, not the registry tarball,
+        # so it is never returned as a digest.
+        pins.setdefault(("npm", name, version), {"integrity": []})
+    if not pins and not skipped:
+        raise ValueError("yarn.lock Berry format contains no dependency entries")
+    return pins, skipped
+
+
+def _yarn_pins(text: str) -> tuple[LockedDigests, list[str]] | None:
+    if _YARN_V1_MARKER.search(text):
+        return _parse_yarn_v1_pins(text)
+    if _YARN_BERRY_MARKER.search(text):
+        return _parse_yarn_berry_pins(text)
+    return None
+
 
 def _parse_pnpm_yaml(text: str) -> dict[str, Any] | None:
     if not _PNPM_MARKER.search(text):
@@ -682,6 +824,11 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
         pins, skipped = _pnpm_pins(pnpm_doc)
         deps = [_pinned_dep(package, ecosystem, version) for ecosystem, package, version in pins]
         return deps, skipped, "pnpm"
+    yarn_result = _yarn_pins(text)
+    if yarn_result is not None:
+        pins, skipped = yarn_result
+        deps = [_pinned_dep(package, ecosystem, version) for ecosystem, package, version in pins]
+        return deps, skipped, "yarn"
     tomllib = _toml_module()
     try:
         toml_doc = tomllib.loads(text)
@@ -743,6 +890,14 @@ def lockfile_digests(path: str) -> LockedDigests:
         pnpm_doc = _parse_pnpm_yaml(lock_text)
         if pnpm_doc is not None:
             pins, _ = _pnpm_pins(pnpm_doc)
+            return {
+                key: {"integrity": sorted(set(value["integrity"]))}
+                for key, value in pins.items()
+                if value["integrity"]
+            }
+        yarn_result = _yarn_pins(lock_text)
+        if yarn_result is not None:
+            pins, _ = yarn_result
             return {
                 key: {"integrity": sorted(set(value["integrity"]))}
                 for key, value in pins.items()
