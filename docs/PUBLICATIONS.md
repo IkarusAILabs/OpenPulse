@@ -149,7 +149,8 @@ GATED, BLOCKED: people, LATER.
 
 - **Says.** Three "tag removal" discoveries (nginx, python, mongo) were
   artefacts of a five-tag window; all ten per-tag lookups returned 200,
-  and the cases were removed, not argued for. Lead times are reported
+  and the cases were killed, not argued for: they stay in the
+  ledger, marked as killed, and are not counted. Lead times are reported
   per case and never averaged.
 - **Must say.** Case studies, n = 3, no denominator.
 
@@ -158,8 +159,11 @@ GATED, BLOCKED: people, LATER.
 - **Says.** Three faults in the evaluation code, each invisible in the
   headline result: Holm applied to rounded p-values (0.0004 where
   0.0005 is right), an empty population reported as `valid: true`, and
-  an H1 rule in code that contradicted the registration. Frozen reports
-  received errata, not rewrites.
+  an H1 rule in code that contradicted the registration.
+- **Before publishing.** The frozen `evaluation/retrospective/REPORT.md`
+  still says 0.0004 and has no erratum yet. The audit (F-04) asks for one
+  to be appended, not for a rewrite; the piece may say so only once it is
+  there.
 
 ## Order
 
