@@ -52,7 +52,7 @@ Never reported:
 **References.** <links to the advisory, release notes or lifecycle page>
 
 ---
-Found with OpenPulse Community Watch (https://github.com/IkarusAILabs/OpenPulse), an open, non-profit research project, and checked by a person before posting. If this isn't useful or is wrong, please say so and we will correct it.
+Found with OpenPulse Community Watch (https://github.com/IkarusAILabs/OpenPulse), an open-source research project from the non-profit Ikarus AI Labs, and checked by a person before posting. If this isn't useful or is wrong, please say so and we will correct it.
 ```
 
 ## 5. Public programme reporting
