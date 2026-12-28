@@ -52,7 +52,7 @@ What makes the evidence usable:
 **For AI coding agents.** `openpulse mcp` is an [MCP](https://modelcontextprotocol.io) server, so Claude Code, Cursor, Copilot and other clients can ask before they change a dependency:
 
 ```bash
-pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.25.0"
+pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.26.0"
 claude mcp add openpulse -- openpulse mcp      # Claude Code
 ```
 
@@ -94,7 +94,7 @@ permissions:
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with: {persist-credentials: false}
-  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.25.0
+  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.26.0
     with:
       manifest: requirements.txt
       fail-on: action        # fail only on ACTION/CRITICAL upstream findings
@@ -206,6 +206,12 @@ The full list, including what an attacker with write access to local history can
 - **Quality:** more than 2,100 offline tests (count reported by CI), `ruff` clean, CI on Linux and Windows with CodeQL, pip-audit, a lock-drift check, a deterministic SBOM and a secret tripwire. Every install is hash-checked against complete locks.
 
 ## What's new
+
+**v0.26.0 "Version Ranges Decide":** fewer dependencies reported as affected by advisories that were already fixed.
+
+- **Verdict change:** when an advisory lists the same fix as commits and as versions, the version range decides. `websockets==15.0.1` is no longer reported affected by CVE-2021-33880, fixed in 9.1. A `--fail-on` gate that failed on such a result can now pass.
+- **Measured:** on four public Python lockfiles (1,037 pinned dependencies), results reported as affected fell from 106 to 20. All 18 that OSV's version query confirms are kept.
+- **Unchanged:** an advisory that lists only commits stays undetermined.
 
 **v0.25.0 "More Lockfiles":** four more lockfile formats, and a lifecycle misreading fixed.
 

@@ -2,7 +2,9 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
-## Unreleased
+## 0.26.0 "Version Ranges Decide" — 2026-12-28
+
+A pinned version that an advisory's version range excludes is no longer reported as affected because the same entry also lists commits. No evidence-contract version change.
 
 ### Upgrade notes
 
@@ -10,7 +12,11 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ### Fixed
 
-- **A `GIT` range no longer withholds a version range's answer.** PYSEC records often list the same fix as commits and as versions. The commit range cannot be compared with a version, and it left the whole entry undetermined: `websockets==15.0.1` was reported affected by CVE-2021-33880, fixed in 9.1. An entry with only `GIT` ranges stays undetermined.
+- **A `GIT` range no longer withholds a version range's answer.** PYSEC records often list the same fix as commits and as versions. The commit range cannot be compared with a version, and it left the whole entry undetermined: `websockets==15.0.1` was reported affected by CVE-2021-33880, fixed in 9.1. An entry with only `GIT` ranges stays undetermined, and so does one with an unknown range type (#436).
+
+### Documentation
+
+- **Status wording.** The README and `docs/MCP.md` say that the current releases are not a commercial product and that Ikarus AI Labs, a non-profit initiative, plans separate commercial releases later. Published releases keep their Apache-2.0 licence (#437).
 
 ## 0.25.0 "More Lockfiles" — 2026-12-21
 
