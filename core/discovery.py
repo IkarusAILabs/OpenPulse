@@ -27,6 +27,13 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
+from core.advisory_queries import (
+    FAILED,
+    OSV_ECOSYSTEMS,
+    OVER_LIMIT,
+    QUERIED,
+    bundle_name,
+)
 from core.entities.resolve import normalize_ref
 from core.schema.models import OSSEvent
 
@@ -39,6 +46,8 @@ _GOLANG_X = re.compile(r"^golang\.org/x/([A-Za-z0-9_-]+)(?:/.*)?$")
 
 #: Default cap on probed targets: anonymous GitHub API quota is 60/hour.
 DEFAULT_MAX_TARGETS = 200
+#: Default cap on packages queried on OSV, one request each.
+DEFAULT_MAX_PACKAGES = 500
 
 
 @dataclass(frozen=True)
@@ -51,12 +60,18 @@ class Target:
 class DiscoveryResult:
     targets: dict[Target, list[str]] = field(default_factory=dict)  # target -> dep labels
     unmapped: list[tuple[str, str]] = field(default_factory=list)  # (dep label, reason)
-    skipped_targets: list[Target] = field(default_factory=list)  # over the cap
+    skipped_targets: list[Target] = field(default_factory=list)  # over --max-targets
     errors: list[tuple[Target, str]] = field(default_factory=list)
     events: list[OSSEvent] = field(default_factory=list)
     #: Offline OSV bundles by trust slug, for ``check --raw-bundle-dir``.
     bundles: dict[str, dict[str, list[dict[str, Any]]]] = field(default_factory=dict)
     advisories: int = 0
+    #: One entry per package OSV covers: whether it was queried, and if not
+    #: why (``core.advisory_queries``). ``check`` must not call the rest evaluated.
+    queries: list[dict[str, Any]] = field(default_factory=list)
+
+    def unqueried(self, status: str) -> list[dict[str, Any]]:
+        return [q for q in self.queries if q["status"] == status]
 
 
 def _github_repo(path: str) -> str | None:
@@ -139,28 +154,16 @@ def plan(deps: list[dict[str, Any]], max_targets: int = DEFAULT_MAX_TARGETS) -> 
     return result
 
 
-#: Inventory ecosystems OSV indexes, by the readers' spelling (lowercased).
-OSV_ECOSYSTEMS = {
-    "npm": "npm",
-    "pypi": "PyPI",
-    "maven": "Maven",
-    "go": "Go",
-    "crates.io": "crates.io",
-    "packagist": "Packagist",
-    "nuget": "NuGet",
-}
-
-#: A bundle file name: one or more safe path segments, never `..` or absolute.
-_SAFE_SLUG = re.compile(r"^(?!.*(?:^|/)\.\.?(?:/|$))[A-Za-z0-9@._-]+(?:/[A-Za-z0-9@._-]+)*$")
-
-
 def osv_packages(
     deps: list[dict[str, Any]], result: DiscoveryResult
 ) -> dict[tuple[str, str], str]:
     """(OSV ecosystem, package) -> trust slug for every queryable package dep.
 
     The slug is the key the security stream reads bundles under, so a
-    bundle written for it is the one ``check`` correlates.
+    bundle written for it is the one ``check`` correlates. A package that
+    only shares a name with a curated project has an ecosystem-qualified
+    slug (``npm:mongodb``): it is queried as itself, and its advisories can
+    never be read as the project's.
     """
     from core.entities.identity import package_trust
 
@@ -173,11 +176,25 @@ def osv_packages(
             continue
         name = str(dep["package"])
         slug = package_trust(name, dep.get("ecosystem"))["slug"]
-        if not slug or not _SAFE_SLUG.match(slug):
-            result.unmapped.append((name, "no stable identity key for an OSV bundle"))
+        if not slug or bundle_name(slug) is None:
+            reason = "no stable identity key for an OSV bundle"
+            result.unmapped.append((name, reason))
+            result.queries.append(_query(ecosystem, name, FAILED, reason))
             continue
         out[(ecosystem, name)] = slug
     return out
+
+
+def _query(
+    ecosystem: str, name: str, status: str, detail: str = "", advisories: int = 0
+) -> dict[str, Any]:
+    return {
+        "ecosystem": ecosystem,
+        "package": name,
+        "status": status,
+        "advisories": advisories,
+        "detail": detail,
+    }
 
 
 def _event_slug(target: Target) -> str:
@@ -196,7 +213,7 @@ def discover(
     github: Any = None,
     registries: Any = None,
     osv: Any = None,
-    max_packages: int = 500,
+    max_packages: int = DEFAULT_MAX_PACKAGES,
 ) -> DiscoveryResult:
     """Probe every target and return the events its findings support.
 
@@ -236,15 +253,24 @@ def discover(
                 result.events.append(event)
     packages = sorted(osv_packages(deps, result).items())
     for (ecosystem, name), _ in packages[max_packages:]:
-        result.skipped_targets.append(Target("osv", f"{ecosystem}/{name}"))
+        result.queries.append(
+            _query(
+                ecosystem, name, OVER_LIMIT, f"over --max-packages {max_packages} when discover ran"
+            )
+        )
     for (ecosystem, name), slug in packages[:max_packages]:
         records = (osv or OSVCollector)({slug: (name, ecosystem)}).collect(slug)
+        failure = None
         for record in records:
             if record.get("error"):
                 message = str(record.get("safe_message") or "error")
+                failure = failure or message
                 result.errors.append((Target("osv", f"{ecosystem}/{name}"), message))
         found = [r for r in records if r.get("id")]
         result.advisories += len(found)
+        result.queries.append(
+            _query(ecosystem, name, FAILED if failure else QUERIED, failure or "", len(found))
+        )
         if found:
             result.bundles.setdefault(slug, {"osv": []})["osv"].extend(found)
     return result

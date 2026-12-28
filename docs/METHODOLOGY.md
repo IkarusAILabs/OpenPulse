@@ -590,6 +590,37 @@ Poetry projects, Go modules and Maven modules in subdirectories are read
 where they are; a Maven version inherited from a parent POM is recorded
 as skipped, never guessed.
 
+## Advisory query coverage
+
+`discover` asks OSV about each package by its own ecosystem and name, at
+most `--max-packages` (default 500) of them, one request each. A bundle file
+is written only for a package with advisories, so `discover` also writes
+`_queries.json` into the bundles folder. It lists every package OSV covers
+as `queried`, `over_limit` or `failed`. The folder is written even when no
+package has an advisory.
+
+Every command that takes `--raw-bundle-dir` for an inventory (`check`,
+`digest`, `warnings`, `attest`) compares its packages with that record:
+
+| Package | Reported as | `--strict`, `--fail-on` (`check`, `attest`) | `--fail-on-partial` |
+|---|---|---|---|
+| Queried, nothing applies | `evaluated, no applicable evidence` | pass | pass |
+| Over the limit, query failed, not in the record, or its bundle is missing | not queried or not evaluated, with the reason | **fail** | fail |
+| In an ecosystem OSV is not queried for | not queried, with the ecosystem | pass | fail |
+| No bundle, in a folder without a record (0.26.0 and earlier, or made by hand) | not recorded whether it was queried | pass | fail |
+
+A gap never changes a relationship. The package stays UNKNOWN, or keeps the
+verdict an event gave it, and the reason says its advisories were not
+evaluated. It is not in the evidence contract: `attest` states it on stderr,
+in SARIF and in the job summary. The record has no freshness bound; each
+entry carries the time of its query (`at`). Two lockfiles can be discovered
+into one folder: a package keeps its entry until a later run names it.
+
+A package that only shares a name with a project in the catalog (npm
+`mongodb`, the Node.js driver, and the MongoDB server) is queried as itself.
+Its bundle carries its ecosystem (`npm%3Amongodb.json`) and is never read as
+the project's.
+
 ## Uncertainty handling
 
 Unknown version → no version claim. Unknown identity → RELATED, not

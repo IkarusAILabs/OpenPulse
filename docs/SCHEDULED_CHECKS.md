@@ -12,7 +12,10 @@ summary instead of per-dependency lines — the shape to archive or post.
 ```
 
 Use `--raw-bundle-dir` with checked-in offline bundles when the
-schedule must not depend on upstream APIs that day.
+schedule must not depend on upstream APIs that day. A folder written by
+`openpulse discover` records which packages were queried; `--strict` and
+`--fail-on` exit 1 for a package it has no answer for, so run `discover`
+again when the inventory changes (METHODOLOGY.md, *Advisory query coverage*).
 
 Recording is on by default: every scheduled run persists durable
 first detections to `.openpulse/detections/` (the detection ledger),

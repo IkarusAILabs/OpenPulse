@@ -4,11 +4,25 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ## Unreleased
 
+### Upgrade notes
+
+- **`check --strict`, `check --fail-on` and `attest --fail-on` can now fail where they passed.** With `--raw-bundle-dir`, they exit 1 when `discover` did not get an answer for a package OSV covers: it was over `--max-packages` (default 500), its query failed, it was added to the inventory after `discover` ran, or its bundle file is gone. Run `discover` again; it prints the `--max-packages` value that covers every package. Each package is one request to OSV.
+- **Folders written by 0.26.0 or earlier, or by hand, have no record of what was queried.** A package without a bundle there no longer reads as evaluated. `--strict` and `--fail-on` still pass on it; `--fail-on-partial` fails.
+- **`attest` can report more affected packages.** It now reads the same bundle as `check` for a package the catalog lists under another name, such as PyPI `redis`.
+
 ### Changed
 
 - **`openpulse check` no longer shows an unconfirmed package match as `🚨 AFFECTED`.** When every advisory behind a result names the package but none could be matched to the pinned version, the line reads `⚠️ torch==2.13.0: PACKAGE MATCH, version not confirmed (AFFECTS_PACKAGE)`, and the total says how many results are of this kind. The MCP tools already count these advisories apart. Only this text changes: the result still counts as affected, and relationships, contracts, SARIF, `--digest`, webhooks, exit codes and `--fail-on` are the same. A script that searches the text for `AFFECTED (AFFECTS_PACKAGE)` needs updating.
 - **`⚠️` prints as `[warning]`** on a console that cannot show it.
+- **`discover` always writes `OUT/bundles`,** with `_queries.json`, the list of packages queried and not queried. Before, a run without advisories wrote no folder and `check --raw-bundle-dir` stopped with a usage error.
+
 ### Fixed
+
+- **A package that was never queried no longer reads as "evaluated, no applicable evidence".** `check`, its `--digest` and webhook, `digest`, `warnings` and `attest` (stderr, SARIF, job summary) name the packages without an advisory answer and why. SARIF gains the run properties `advisory_query_coverage` and `advisory_not_evaluated` only when there is a gap. Relationships and evidence contracts are unchanged.
+- **Packages that share a name with a catalogued project are queried.** npm `mongodb`, `mysql`, `angular` and every other package named like a catalogued project it does not belong to (127 names for npm) were skipped as having "no stable identity key", because their key (`npm:mongodb`) is not a portable file name. The name is now encoded. The package is still never read as the project.
+- **The `discover` message for skipped packages names `--max-packages`,** not `--max-targets`.
+- **`attest` reads the bundles of catalogued packages.** It looked for PyPI `redis` under `redis.json`, where `discover` writes `redis-py.json`, so advisories `check` reported were missing.
+- **Community Watch no longer marks a security finding `already_fixed`** when OSV was not asked about the package in that run, or did not answer.
 
 - **Every version an OSV advisory lists is kept.** The collector kept only the first 50 of each entry, so a later listed version that no range covers could be reported as not affected. `check` can now report such a version as affected. Bundles written by 0.26.0 or earlier are already cut; run `discover` again.
 - **The bundled Bitnami Spark event is current again.** Its evidence, fetched on 2026-10-07, would have passed the 90-day freshness bound after 5 January 2027. The announcement and both Docker Hub repositories were fetched again on 2026-12-28; the registry still shows the same 936 legacy tags and none under `docker.io/bitnami/spark`. Three statements are corrected: not every old image was to be copied to the legacy repository, `latest` is not one of the 859 version-like tags, and Bitnami recommends its paid images for production rather than requiring them.

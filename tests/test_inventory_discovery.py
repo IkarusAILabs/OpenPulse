@@ -243,13 +243,22 @@ def test_osv_bundle_decides_an_uncatalogued_package_by_version(version, affected
     assert (v.affected, v.relationship) == (affected, relationship)
 
 
-def test_unsafe_bundle_keys_are_reported_not_written():
+def test_a_package_named_like_a_project_is_queried_as_itself():
     # npm `django` shares a name with a project whose packages are curated,
-    # so identity qualifies it as `npm:django`: not a safe file name.
+    # so identity qualifies it as `npm:django`. It was never queried, because
+    # `:` is not portable in a file name; the name is now encoded.
     dep = {"kind": "package", "package": "django", "ecosystem": "npm", "version": "1.0.0"}
     result = discover([dep], github=FakeGitHub, registries=FakeHub, osv=FakeOSV)
+    assert result.unmapped == []
+    assert [(q["package"], q["status"]) for q in result.queries] == [("django", "queried")]
+
+
+def test_a_package_without_an_identity_key_is_reported_and_recorded():
+    dep = {"kind": "package", "package": "a//b", "ecosystem": "npm", "version": "1.0.0"}
+    result = discover([dep], github=FakeGitHub, registries=FakeHub, osv=FakeOSV)
     assert result.bundles == {}
-    assert result.unmapped == [("django", "no stable identity key for an OSV bundle")]
+    assert result.unmapped == [("a//b", "no stable identity key for an OSV bundle")]
+    assert [q["status"] for q in result.queries] == ["failed"]
 
 
 def test_scoped_npm_package_gets_its_own_bundle(monkeypatch):

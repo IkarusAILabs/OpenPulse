@@ -2669,7 +2669,13 @@ def _scope_line(inspection) -> str | None:
     )
 
 
-def _coverage_note(inspections) -> str | None:
+def _coverage_note(inspections, advisory=None) -> str | None:
+    """The repository and advisory coverage notes for a rendered body, or None."""
+    notes = [_repository_note(inspections), advisory.note() if advisory else None]
+    return " ".join(note for note in notes if note) or None
+
+
+def _repository_note(inspections) -> str | None:
     """One line for the rendered body when a repository was not fully read (#102).
 
     The terminal preamble alone is not enough: the body is what reaches a
@@ -2707,7 +2713,7 @@ def _load_webhook_secret(secret_file: str | None) -> bytes | None:
 
 
 def _deliver_alerts(
-    webhook, allow_http, root, results, events, inspections, signing_secret=None
+    webhook, allow_http, root, results, events, inspections, signing_secret=None, advisory=None
 ) -> None:
     """Post only alerts not yet delivered, with retry and dead letter (W1, #78).
 
@@ -2723,6 +2729,12 @@ def _deliver_alerts(
     if inspections:
         status, reasons = _coverage_summary(inspections)
         coverage = {"status": status, "reasons": reasons}
+    if advisory and advisory.missing:
+        held = coverage or {"status": "COMPLETE", "reasons": []}
+        coverage = {
+            "status": max(held["status"], advisory.status, key=lambda s: _COVERAGE_RANK.get(s, 0)),
+            "reasons": [*held["reasons"], *advisory.reasons],
+        }
     alerts = collect_alerts(results, events, coverage)
     post = partial(
         post_digest,
@@ -2735,7 +2747,7 @@ def _deliver_alerts(
             root,
             alerts,
             post,
-            partial(render_alerts, coverage_note=_coverage_note(inspections)),
+            partial(render_alerts, coverage_note=_coverage_note(inspections, advisory)),
         )
     except TimeoutError:
         _echo("delivery state busy - another run is delivering; nothing posted this run")
@@ -2793,6 +2805,87 @@ def _github_auth_options(func):
     return func
 
 
+def _load_bundles(deps, raw_bundle_dir):
+    """(bundles by trust slug, QueryCoverage) from ``--raw-bundle-dir``.
+
+    One loader for every command that reads the folder. The coverage says
+    which packages the folder has no advisory answer for; it is None without
+    a folder, when no advisory evidence was asked for.
+    """
+    from pathlib import Path as _Path
+
+    from core.advisory_queries import RECORD_NAME, bundle_name, load_record, query_coverage
+    from core.entities.identity import package_trust
+    from core.entities.resolve import resolve_project as _resolve
+
+    bundles: dict[str, Any] = {}
+    if not raw_bundle_dir:
+        return bundles, None
+    root = _Path(raw_bundle_dir)
+    try:
+        record = load_record(root)
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(
+            f"{root / RECORD_NAME}: {exc}; run discover again, or remove the file to read "
+            "the folder without a record"
+        ) from exc
+    for dep in deps:
+        if dep["kind"] != "package":
+            continue
+        # The security stream reads bundles under the package's trust slug
+        # (PyPI `redis` -> `redis-py`); a file named by the plain resolution
+        # is still accepted, stored under that same key.
+        slug = package_trust(str(dep["package"]), dep.get("ecosystem"))["slug"]
+        for name in dict.fromkeys((slug, _resolve(dep["package"]))):
+            file = bundle_name(name) if name else None
+            if slug and file and slug not in bundles and (root / file).exists():
+                bundles[slug] = _load_bundle(root / file)
+    return bundles, query_coverage(deps, bundles, record)
+
+
+def _mark_unqueried(results, advisory) -> None:
+    """Say in each unaffected result why its advisories were not evaluated.
+
+    Only the reason changes: UNKNOWN stays UNKNOWN, and an event's own
+    verdict stands. An affected result needs no such note to be acted on.
+    """
+    for result, gap in zip(results, advisory.gaps if advisory else [], strict=False):
+        if gap is None or result.affected:
+            continue
+        if result.relationship == "UNKNOWN":
+            result.reason = gap.detail
+        else:
+            result.reason = f"{result.reason} (advisories {gap.detail})"
+
+
+def _echo_advisory_coverage(advisory, err: bool = False) -> None:
+    if advisory is None or not advisory.missing:
+        return
+    _echo(
+        f"⚠️  advisory query coverage: {advisory.status} - {len(advisory.missing)}/"
+        f"{advisory.packages} package(s) not evaluated for advisories - not a clean bill of health",
+        err=err,
+    )
+    for reason in advisory.reasons:
+        _echo(f"   - {reason}", err=err)
+
+
+def _advisory_gate(advisory, strict_or_threshold: bool, partial: bool = False) -> str | None:
+    """Why a gate fails on missing advisory answers, or None.
+
+    As a FAILED repository, a package OSV covers but was not asked about
+    fails every gate. What OSV or the folder cannot answer for fails only
+    ``--fail-on-partial``.
+    """
+    if advisory is None:
+        return None
+    if strict_or_threshold and advisory.blocking:
+        return f"{advisory.blocking} package(s) without an advisory answer: gate failed"
+    if partial and advisory.missing:
+        return f"advisory query coverage {advisory.status}: gate failed"
+    return None
+
+
 def _load_check_inputs(
     watchlist,
     sbom,
@@ -2813,9 +2906,6 @@ def _load_check_inputs(
     errors, same messages, same composable semantics. Both commands
     stay in lockstep: a new input flag joins HERE, not in a copy.
     """
-    from pathlib import Path as _Path
-
-    from core.entities.resolve import resolve_project as _resolve
     from core.risk.check import load_watchlist_doc
 
     has_input = watchlist or sbom or spdx or images or lockfile or manifest or github_repo
@@ -2972,26 +3062,12 @@ def _load_check_inputs(
                 f"{len(inspection.skipped)} skipped — nothing checkable in this repository"
             )
     loaded_events = [_load_event(path) for path in events]
-    bundles = {}
-    if raw_bundle_dir:
-        from core.entities.identity import package_trust
-
-        for dep in deps:
-            if dep["kind"] != "package":
-                continue
-            # The security stream reads bundles under the package's trust
-            # slug (PyPI `redis` -> `redis-py`); a file named by the plain
-            # resolution is still accepted, stored under that same key.
-            slug = package_trust(str(dep["package"]), dep.get("ecosystem"))["slug"]
-            for name in dict.fromkeys((slug, _resolve(dep["package"]))):
-                bundle = _Path(raw_bundle_dir) / f"{name}.json"
-                if slug and name and bundle.exists() and slug not in bundles:
-                    bundles[slug] = _load_bundle(bundle)
+    bundles, advisory = _load_bundles(deps, raw_bundle_dir)
     if not deps:
         raise click.ClickException(
             "no checkable dependencies (watchlist/SBOM/lockfile/manifest/images yielded nothing)"
         )
-    return deps, loaded_events, bundles, inspections
+    return deps, loaded_events, bundles, inspections, advisory
 
 
 @cli.command()
@@ -3054,11 +3130,16 @@ def _load_check_inputs(
     type=click.Path(exists=True, file_okay=False),
     help="Offline {slug}.json bundles for version checks",
 )
-@click.option("--strict", is_flag=True, help="Exit 1 when any dependency is affected")
+@click.option(
+    "--strict",
+    is_flag=True,
+    help="Exit 1 when any dependency is affected, or when --raw-bundle-dir has no answer "
+    "for a package OSV covers",
+)
 @click.option(
     "--fail-on-partial",
     is_flag=True,
-    help="Exit 1 when repository inspection coverage is PARTIAL or FAILED "
+    help="Exit 1 when repository inspection or advisory query coverage is PARTIAL or FAILED "
     "(report-only by default; FAILED always fails under --strict or --fail-on)",
 )
 @click.option(
@@ -3067,7 +3148,8 @@ def _load_check_inputs(
     default=None,
     show_default=False,
     help="CI exit threshold: affected, review, action, or critical. "
-    "Also exits 1 when repository inspection coverage is FAILED",
+    "Also exits 1 when repository inspection coverage is FAILED, or when "
+    "--raw-bundle-dir has no answer for a package OSV covers",
 )
 @click.option(
     "--ledger",
@@ -3164,7 +3246,7 @@ def check(
 
     github_token = _resolve_github_token(github_repo, github_token, github_token_file)
     signing_secret = _load_webhook_secret(webhook_secret_file) if webhook else None
-    deps, loaded_events, bundles, inspections = _load_check_inputs(
+    deps, loaded_events, bundles, inspections, advisory = _load_check_inputs(
         watchlist,
         sbom,
         spdx,
@@ -3205,6 +3287,8 @@ def check(
         )
         for index, dep in enumerate(deps)
     ]
+    _mark_unqueried(results, advisory)
+    advisory_blocked = _advisory_gate(advisory, strict or bool(fail_on), fail_on_partial)
     loaded_events = [*loaded_events, *(e for events in own_events.values() for e in events)]
     loaded_policy = _load_policy(policy_path)
     insufficient: list[dict[str, Any]] = []
@@ -3268,7 +3352,7 @@ def check(
     if digest or webhook:
         from analyzers.report_analyst import render_check_digest
 
-        text = render_check_digest(results, coverage_note=_coverage_note(inspections))
+        text = render_check_digest(results, coverage_note=_coverage_note(inspections, advisory))
         _echo(text)
         _echo_new(new_report)
         if webhook and delivery_root:
@@ -3280,6 +3364,7 @@ def check(
                 loaded_events,
                 inspections,
                 signing_secret,
+                advisory,
             )
         elif webhook:
             from core.notify import WebhookPolicy, post_digest
@@ -3310,6 +3395,9 @@ def check(
         if coverage_blocked:
             _echo(f"repository inspection coverage {run_coverage}: gate failed")
             raise SystemExit(1)
+        if advisory_blocked:
+            _echo(advisory_blocked)
+            raise SystemExit(1)
         if deferred:
             raise SystemExit(deferred)
         return
@@ -3318,7 +3406,8 @@ def check(
     # run are listed. The counts and every gate still cover all of them.
     newly = {item["dependency"] for item in new_report["new"]} if new_report else set()
     unconfirmed = sum(1 for r in results if _version_unconfirmed(r))
-    for dep, result in zip(deps, results):
+    gaps = advisory.gaps if advisory else [None] * len(deps)
+    for dep, result, gap in zip(deps, results, gaps, strict=True):
         label = dep.get("ref") or f"{dep.get('package')}=={dep.get('version') or '?'}"
         relationship = result.relationship
         if new_only and str(result.dependency) not in newly:
@@ -3345,6 +3434,8 @@ def check(
             _echo(f"✅ {label}: NOT_AFFECTED — {result.reason}")
         elif relationship == "RELATED":
             _echo(f"ℹ️ {label}: RELATED — {result.reason}")
+        elif gap is not None:
+            _echo(f"❓ {label}: UNKNOWN — {gap.detail}")
         else:
             _echo(f"❓ {label}: UNKNOWN — evaluated, no applicable evidence")
     incomplete = [r for r in results if r.inspection_coverage != "COMPLETE"]
@@ -3356,6 +3447,7 @@ def check(
         )
         for reason in reasons:
             _echo(f"   - {reason}")
+    _echo_advisory_coverage(advisory)
     # Still counted as affected, as in every contract and by --fail-on.
     by_package = (
         f" ({unconfirmed} by package match only, version not confirmed)" if unconfirmed else ""
@@ -3365,6 +3457,11 @@ def check(
         _echo(
             f"\n{affected}/{len(deps)} dependencies affected{by_package}, over {run_coverage} "
             "repository coverage: what was not inspected was not checked (see above)"
+        )
+    elif advisory and advisory.missing:
+        _echo(
+            f"\n{affected}/{len(deps)} dependencies affected{by_package}, over "
+            f"{advisory.status} advisory coverage: what was not queried was not checked (see above)"
         )
     else:
         _echo(f"\n{affected}/{len(deps)} dependencies affected{by_package}")
@@ -3382,6 +3479,9 @@ def check(
         raise SystemExit(1)
     if coverage_blocked:
         _echo(f"repository inspection coverage {run_coverage}: gate failed")
+        raise SystemExit(1)
+    if advisory_blocked:
+        _echo(advisory_blocked)
         raise SystemExit(1)
     if deferred:
         raise SystemExit(deferred)
@@ -3497,7 +3597,7 @@ def digest(
     github_token = _resolve_github_token(github_repo, github_token, github_token_file)
     if ledger_root == "":
         ledger_root = None  # read digests without a ledger: no lead-time claims
-    deps, loaded_events, bundles, inspections = _load_check_inputs(
+    deps, loaded_events, bundles, inspections, advisory = _load_check_inputs(
         watchlist,
         sbom,
         spdx,
@@ -3532,7 +3632,7 @@ def digest(
         window_days=window_days,
         history_keys=_history_keyring(history_key_file, history_previous_keys_file, ledger_root),
     )
-    if note := _coverage_note(inspections):
+    if note := _coverage_note(inspections, advisory):
         built["coverage_note"] = note
     if output == "json":
         import json as _json
@@ -3664,7 +3764,7 @@ def warnings(
     github_token = _resolve_github_token(github_repo, github_token, github_token_file)
     if ledger_root == "":
         ledger_root = None  # read warnings without a ledger: no lead-time claims
-    deps, loaded_events, bundles, inspections = _load_check_inputs(
+    deps, loaded_events, bundles, inspections, advisory = _load_check_inputs(
         watchlist,
         sbom,
         spdx,
@@ -3699,7 +3799,7 @@ def warnings(
         window_days=window_days,
         history_keys=_history_keyring(history_key_file, history_previous_keys_file, ledger_root),
     )
-    if note := _coverage_note(inspections):
+    if note := _coverage_note(inspections, advisory):
         built["coverage_note"] = note
     if output == "json":
         import json as _json
@@ -3827,7 +3927,8 @@ def _warnings_gate(built, fail_on, inspections) -> None:
     type=click.Choice(["affected", "review", "action", "critical"]),
     default=None,
     help="Exit 1 after writing every output when the same threshold `check --fail-on` "
-    "uses is breached, or when repository inspection coverage is FAILED",
+    "uses is breached, when repository inspection coverage is FAILED, or when "
+    "--raw-bundle-dir has no answer for a package OSV covers",
 )
 @click.option(
     "--trust",
@@ -4081,17 +4182,8 @@ def attest(
             "no checkable dependencies (watchlist/SBOM/lockfile/manifest/images yielded nothing)"
         )
     loaded_events = [_load_event(path) for path in events]
-    bundles = {}
-    if raw_bundle_dir:
-        from core.entities.resolve import resolve_project as _resolve
-
-        for dep in deps:
-            if dep["kind"] != "package":
-                continue
-            slug = _resolve(dep["package"])
-            bundle = _Path(raw_bundle_dir) / f"{slug}.json"
-            if bundle.exists():
-                bundles[slug] = _load_bundle(bundle)
+    bundles, advisory = _load_bundles(deps, raw_bundle_dir)
+    _echo_advisory_coverage(advisory, err=True)
     # Repository-level coverage: a FAILED/PARTIAL scan must reach every
     # emitted contract, even when the dependency came from another input,
     # so a partially read repository is never attested as clean.
@@ -4240,6 +4332,7 @@ def attest(
             coverage=coverage_override,
             trust_violations=located,
             policy_outcome=policy_result,
+            advisory_coverage=advisory,
         )
         if sarif_path:
             _Path(sarif_path).write_text(
@@ -4316,6 +4409,9 @@ def attest(
         # A gate never passes on a repository it could not read.
         if coverage_override and coverage_override["status"] == "FAILED":
             _echo("repository inspection coverage FAILED: gate failed", err=True)
+            raise SystemExit(1)
+        if blocked := _advisory_gate(advisory, True):
+            _echo(blocked, err=True)
             raise SystemExit(1)
     if deferred:
         raise SystemExit(deferred)
@@ -4414,7 +4510,8 @@ def sweep(store, projects, out, history_key_file=None, history_previous_keys_fil
     default=500,
     show_default=True,
     type=click.IntRange(min=1),
-    help="Query OSV for at most this many packages",
+    help="Query OSV for at most this many packages, one request each; the rest are "
+    "recorded as not queried",
 )
 def discover(
     watchlist,
@@ -4438,13 +4535,23 @@ def discover(
     Docker Hub images. Every npm, PyPI, Maven, Go and crates.io package is
     also queried on OSV by its own name, so malicious and compromised
     versions are decided without a catalog entry; those advisories are
-    written as bundles under OUT/bundles. Anything else is listed as
-    unmapped with its reason. This is the networked step; check stays
+    written as bundles under OUT/bundles, with a record of which packages
+    were queried, so check never calls the others evaluated. Anything else
+    is listed as unmapped with its reason. This is the networked step; check stays
     offline on what it writes.
     """
     import re as _re
+    from datetime import datetime, timezone
     from pathlib import Path as _Path
 
+    from core.advisory_queries import (
+        OVER_LIMIT,
+        QUERIED,
+        RECORD_NAME,
+        bundle_name,
+        load_record,
+        write_record,
+    )
     from core.discovery import discover as _discover
     from core.github_reader import get_github_token
 
@@ -4462,9 +4569,18 @@ def discover(
         raise click.ClickException(f"cannot read GitHub token file: {exc.strerror or exc}") from exc
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
-    deps, _events, _bundles, _inspections = _load_check_inputs(
+    deps, _events, _bundles, _inspections, _advisory = _load_check_inputs(
         watchlist, sbom, spdx, images, lockfile, manifest, github_repo, token, (), None
     )
+    directory = _Path(out)
+    bundle_dir = directory / "bundles"
+    try:
+        # Before the network: an unreadable record must not cost a full run.
+        earlier = load_record(bundle_dir)
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(
+            f"{bundle_dir / RECORD_NAME}: {exc}; remove it or choose another --out"
+        ) from exc
     result = _discover(deps, token, max_targets=max_targets, max_packages=max_packages)
     _echo(
         f"discover: {len(deps)} dependency(s) -> {len(result.targets)} target(s), "
@@ -4474,23 +4590,37 @@ def discover(
         _echo(f"! unmapped: {label}: {reason}")
     if result.skipped_targets:
         _echo(f"! not probed: {len(result.skipped_targets)} target(s) over --max-targets")
+    if over := result.unqueried(OVER_LIMIT):
+        _echo(
+            f"! not queried: {len(over)} of {len(result.queries)} package(s) over --max-packages "
+            f"{max_packages}; check reports them as not queried. To query them all: "
+            f"--max-packages {len(result.queries)}"
+        )
     for target, message in result.errors:
         _echo(f"! error: {target.kind} {target.name}: {message}")
-    directory = _Path(out)
     directory.mkdir(parents=True, exist_ok=True)
     for event in result.events:
         name = _re.sub(r"[^A-Za-z0-9._-]+", "_", event.id) + ".json"
         (directory / name).write_text(event.model_dump_json(indent=2), encoding="utf-8")
         _echo(f"- [{event.event_type.value}] {event.title} -> {directory / name}")
     _echo(f"{len(result.events)} event(s) written to {directory}")
-    bundle_dir = directory / "bundles"
+    # Always written, advisories or not: "asked, nothing found" is an answer
+    # check can use, and the record is what tells it from "never asked".
+    bundle_dir.mkdir(exist_ok=True)
     for slug, raw in sorted(result.bundles.items()):
-        path = bundle_dir / f"{slug}.json"
+        path = bundle_dir / str(bundle_name(slug))
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(raw, indent=2), encoding="utf-8")
+    write_record(
+        bundle_dir,
+        result.queries,
+        datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        earlier,
+    )
     _echo(
-        f"osv: {result.advisories} advisory record(s) for {len(result.bundles)} package(s)"
-        + (f" -> check --raw-bundle-dir {bundle_dir}" if result.bundles else "")
+        f"osv: {result.advisories} advisory record(s) for {len(result.bundles)} package(s), "
+        f"{len(result.unqueried(QUERIED))} of {len(result.queries)} queried "
+        f"-> check --raw-bundle-dir {bundle_dir}"
     )
 
 
