@@ -275,7 +275,8 @@ class TestCheckCliImages:
         return CliRunner().invoke(cli, ["check", *args])
 
     def test_images_only_run(self):
-        out = self._run("--images", FIXTURE, "--event", EVENT)
+        # Inside the fixture's 90-day freshness bound (fetched 2026-09-25).
+        out = self._run("--images", FIXTURE, "--event", EVENT, "--as-of", "2026-10-01")
         assert out.exit_code == 0, out.output
         assert "images: 4 image ref(s) from inventory" in out.output
         assert "docker.io/bitnami/redis:7.2: AFFECTED" in out.output
