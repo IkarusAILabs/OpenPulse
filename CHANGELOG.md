@@ -10,7 +10,7 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ### Added
 
-- **`scripts/check_event_age.py`** lists when each bundled event reaches the freshness bound and warns 21 days ahead. It always exits 0, so nothing starts failing because of the date.
+- **`scripts/check_event_age.py`** lists when each bundled event reaches the freshness bound and warns 21 days ahead. It always exits 0. A separate weekly workflow, `event-age`, runs it and fails when an event needs a refresh, so that GitHub notifies a maintainer; it never runs on a pull request.
 
 ### Research
 

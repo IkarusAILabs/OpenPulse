@@ -9,7 +9,8 @@ NOT_AFFECTED under the default freshness bound (``docs/METHODOLOGY.md``).
 
 It always exits 0 on readable events: age is a reminder, never a failure,
 so no check starts failing because of the date. In GitHub Actions a
-warning is also written as an annotation.
+warning is also written as an annotation, and the weekly ``event-age``
+workflow turns it into a failed run, which GitHub notifies about.
 """
 
 from __future__ import annotations

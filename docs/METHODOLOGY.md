@@ -282,8 +282,9 @@ unknown-announcement cases.
 
 The curated events shipped with OpenPulse (`CURATED_EVENTS` in
 `core/agent_tools.py`) stop clearing dependencies once their newest
-evidence is more than 90 days old. Run this before each release and at
-least monthly:
+evidence is more than 90 days old. The `event-age` workflow runs this
+every Monday and fails when an event needs a refresh; it never runs on a
+pull request. Run it before each release too:
 
     python scripts/check_event_age.py
 
