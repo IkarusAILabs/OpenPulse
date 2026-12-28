@@ -212,6 +212,7 @@ The full list, including what an attacker with write access to local history can
 - **Verdict change:** when an advisory lists the same fix as commits and as versions, the version range decides. `websockets==15.0.1` is no longer reported affected by CVE-2021-33880, fixed in 9.1. A `--fail-on` gate that failed on such a result can now pass.
 - **Measured:** on four public Python lockfiles (1,037 pinned dependencies), results reported as affected fell from 106 to 20. All 18 that OSV's version query confirms are kept.
 - **Unchanged:** an advisory that lists only commits stays undetermined.
+- **Bundled events refreshed:** the Bitnami, Django 4.2 and iText events had passed the 90-day freshness limit and can clear a dependency again. The Django 4.2 end-of-support date is corrected to 7 April 2026.
 
 **v0.25.0 "More Lockfiles":** four more lockfile formats, and a lifecycle misreading fixed.
 

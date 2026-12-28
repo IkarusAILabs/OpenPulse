@@ -2,36 +2,28 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
-## Unreleased
-
-### Upgrade notes
-
-- **The bundled Bitnami, Django 4.2 and iText events can clear a dependency again.** Their evidence, fetched on 25 and 27 September 2026, had passed the 90-day freshness bound, so unaffected dependencies read `RELATED` or `UNKNOWN`. Every source was fetched again on 2026-12-28.
-
-### Fixed
-
-- **Django 4.2 end of support is 7 April 2026, not 30 April.** Django's download page, its 4.2.30 announcement (added as evidence) and endoflife.date all give that date. The event also said that 5.x remains supported; 5.0 and 5.1 have ended.
-- **iText's subscription announcement is dated 2 April 2020, not 4 February.** The page's `04/02/2020` had been read as day first. The excerpts follow the current pages, including the exception for OEM customers.
-
-### Research
-
-- **The registered evaluation keeps the events it was run on.** Byte-identical copies are in `evaluation/frozen_events/`, and the replay reads those. No published result changes.
-
 ## 0.26.0 "Version Ranges Decide" — 2026-12-28
 
-A pinned version that an advisory's version range excludes is no longer reported as affected because the same entry also lists commits. No evidence-contract version change.
+A pinned version that an advisory's version range excludes is no longer reported as affected because the same entry also lists commits, and the bundled events are current again. No evidence-contract version change.
 
 ### Upgrade notes
 
 - **Fewer package-only `AFFECTED` results.** A pinned version outside an advisory's version range is now cleared where a `GIT` range in the same entry used to withhold the answer, so a `--fail-on` gate that failed on such a result can pass.
+- **The bundled Bitnami, Django 4.2 and iText events can clear a dependency again.** Their evidence, fetched on 25 and 27 September 2026, had passed the 90-day freshness bound, so unaffected dependencies read `RELATED` or `UNKNOWN`. Every source was fetched again on 2026-12-28.
 
 ### Fixed
 
 - **A `GIT` range no longer withholds a version range's answer.** PYSEC records often list the same fix as commits and as versions. The commit range cannot be compared with a version, and it left the whole entry undetermined: `websockets==15.0.1` was reported affected by CVE-2021-33880, fixed in 9.1. An entry with only `GIT` ranges stays undetermined, and so does one with an unknown range type (#436).
+- **Django 4.2 end of support is 7 April 2026, not 30 April.** Django's download page, its 4.2.30 announcement (added as evidence) and endoflife.date all give that date. The event also said that 5.x remains supported; 5.0 and 5.1 have ended.
+- **iText's subscription announcement is dated 2 April 2020, not 4 February.** The page's `04/02/2020` had been read as day first. The excerpts follow the current pages, including the exception for OEM customers.
 
 ### Documentation
 
 - **Status wording.** The README and `docs/MCP.md` say that the current releases are not a commercial product and that Ikarus AI Labs, a non-profit initiative, plans separate commercial releases later. Published releases keep their Apache-2.0 licence (#437).
+
+### Research
+
+- **The registered evaluation keeps the events it was run on.** Byte-identical copies are in `evaluation/frozen_events/`, and the replay reads those. No published result changes.
 
 ## 0.25.0 "More Lockfiles" — 2026-12-21
 
