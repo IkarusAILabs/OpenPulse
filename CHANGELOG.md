@@ -4,6 +4,10 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ## Unreleased
 
+### Changed
+
+- **`openpulse check` no longer shows an unconfirmed package match as `🚨 AFFECTED`.** When every advisory behind a result names the package but none could be matched to the pinned version, the line reads `⚠️ torch==2.13.0: PACKAGE MATCH, version not confirmed (AFFECTS_PACKAGE)`, and the total says how many results are of this kind. The MCP tools already count these advisories apart. Only this text changes: the result still counts as affected, and relationships, contracts, SARIF, `--digest`, webhooks, exit codes and `--fail-on` are the same. A script that searches the text for `AFFECTED (AFFECTS_PACKAGE)` needs updating.
+- **`⚠️` prints as `[warning]`** on a console that cannot show it.
 ### Fixed
 
 - **The bundled Bitnami Spark event is current again.** Its evidence, fetched on 2026-10-07, would have passed the 90-day freshness bound after 5 January 2027. The announcement and both Docker Hub repositories were fetched again on 2026-12-28; the registry still shows the same 936 legacy tags and none under `docker.io/bitnami/spark`. Three statements are corrected: not every old image was to be copied to the legacy repository, `latest` is not one of the 859 version-like tags, and Bitnami recommends its paid images for production rather than requiring them.

@@ -712,7 +712,9 @@ consumption.
 
 AFFECTS_ARTIFACT > AFFECTS_VERSION > AFFECTS_PACKAGE >
 NOT_AFFECTED > RELATED > AFFECTS_PROJECT > UNKNOWN.
-`affected` is True only for ARTIFACT/VERSION/PACKAGE. Within one
+`affected` is True only for ARTIFACT/VERSION/PACKAGE. The text output
+of `check` shows a PACKAGE verdict that rests only on advisories as
+"PACKAGE MATCH, version not confirmed"; it is still `affected`. Within one
 event, an evaluated negative beats RELATED/UNKNOWN. Across events, a
 clearance never outranks an unresolved association: while any cause
 is RELATED or AFFECTS_PROJECT, the headline is that cause, not
