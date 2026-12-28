@@ -298,6 +298,12 @@ def osv_applicable(
         # to, every listed one is outside this entry; any incomparable
         # listed version withholds the negative.
         return False if listed and comparable else None
+    # A GIT range names the same fix as commits. Beside a version range in
+    # the same entry it adds nothing a version can be compared with, so it
+    # does not withhold that range's answer. Alone, it stays undetermined.
+    # Any other range type is unknown and still withholds the negative.
+    if any(_range_type(r) in _OSV_VERSION_RANGES for r in ranges):
+        ranges = [r for r in ranges if _range_type(r) != "GIT"]
     undecided = False
     for rng in ranges:
         result = _osv_range(version, rng, scheme or range_scheme(rng.get("type"), ecosystem))
@@ -314,6 +320,10 @@ _OSV_VERSION_RANGES = ("SEMVER", "ECOSYSTEM")
 _OSV_ZERO = ("0", "0.0", "")
 
 
+def _range_type(rng: dict[str, Any]) -> str:
+    return str(rng.get("type") or "ECOSYSTEM").upper()
+
+
 def _osv_range(version: str, rng: dict[str, Any], scheme: str | None) -> bool | None:
     """One OSV range: a UNION of intervals, per the OSV evaluation rule.
 
@@ -324,7 +334,7 @@ def _osv_range(version: str, rng: dict[str, Any], scheme: str | None) -> bool | 
     past a ``limit`` is undetermined (never a clearance), as is any
     event or range type that cannot be compared.
     """
-    if str(rng.get("type") or "ECOSYSTEM").upper() not in _OSV_VERSION_RANGES:
+    if _range_type(rng) not in _OSV_VERSION_RANGES:
         return None
     keyed: list[tuple[str, str]] = []
     for event in rng.get("events", []) or []:
