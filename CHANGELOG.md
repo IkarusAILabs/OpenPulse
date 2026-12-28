@@ -10,6 +10,7 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 - **`⚠️` prints as `[warning]`** on a console that cannot show it.
 ### Fixed
 
+- **Every version an OSV advisory lists is kept.** The collector kept only the first 50 of each entry, so a later listed version that no range covers could be reported as not affected. `check` can now report such a version as affected. Bundles written by 0.26.0 or earlier are already cut; run `discover` again.
 - **The bundled Bitnami Spark event is current again.** Its evidence, fetched on 2026-10-07, would have passed the 90-day freshness bound after 5 January 2027. The announcement and both Docker Hub repositories were fetched again on 2026-12-28; the registry still shows the same 936 legacy tags and none under `docker.io/bitnami/spark`. Three statements are corrected: not every old image was to be copied to the legacy repository, `latest` is not one of the 859 version-like tags, and Bitnami recommends its paid images for production rather than requiring them.
 
 ### Added
