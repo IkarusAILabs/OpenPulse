@@ -160,10 +160,9 @@ GATED, BLOCKED: people, LATER.
   headline result: Holm applied to rounded p-values (0.0004 where
   0.0005 is right), an empty population reported as `valid: true`, and
   an H1 rule in code that contradicted the registration.
-- **Before publishing.** The frozen `evaluation/retrospective/REPORT.md`
-  still says 0.0004 and has no erratum yet. The audit (F-04) asks for one
-  to be appended, not for a rewrite; the piece may say so only once it is
-  there.
+- **Erratum.** The text of the frozen `evaluation/retrospective/REPORT.md`
+  still says 0.0004. The erratum the audit (F-04) asked for was appended
+  on 2026-12-28 and gives 0.0005; the frozen text was not rewritten.
 
 ## Order
 
