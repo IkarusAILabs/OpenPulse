@@ -89,8 +89,8 @@ def test_every_block_source_is_current_output(django_contract, django_event):
 
 def test_dates_come_from_event_evidence(django_contract):
     """Announcement/effective dates are the evidence dates, never inferred."""
-    assert django_contract.dates.announcement_date == "2026-04-01"
-    assert django_contract.dates.effective_date == "2026-04-30"
+    assert django_contract.dates.announcement_date == "2026-04-07"
+    assert django_contract.dates.effective_date == "2026-04-07"
     # no ledger record fed this verdict: unknown stays unknown
     assert django_contract.dates.first_detected is None
 

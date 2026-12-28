@@ -172,9 +172,9 @@ def test_check_cli_offline(tmp_path):
             "data/fixtures/bitnami/event.json",
             "--raw-bundle-dir",
             str(bundle_dir),
-            # Inside the fixture's 90-day freshness bound (fetched 2026-09-25).
+            # Inside the fixture's 90-day freshness bound (fetched 2026-12-28).
             "--as-of",
-            "2026-10-01",
+            "2027-01-10",
         ],
     )
     assert out.exit_code == 0, out.output
@@ -567,9 +567,9 @@ def test_check_cli_non_utf8_stdout(tmp_path):
             "data/fixtures/bitnami/event.json",
             "--raw-bundle-dir",
             str(bundle_dir),
-            # Inside the fixture's 90-day freshness bound (fetched 2026-09-25).
+            # Inside the fixture's 90-day freshness bound (fetched 2026-12-28).
             "--as-of",
-            "2026-10-01",
+            "2027-01-10",
         ],
     )
     assert out.exit_code == 0, out.output

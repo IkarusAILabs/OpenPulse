@@ -4,7 +4,7 @@
   "project_slug": "django",
   "event_type": "EOL",
   "title": "Django 4.2 LTS reaches end of life",
-  "summary": "Django 4.2 LTS received its last security release in April 2026. Deployments pinned to 4.2.x no longer receive fixes; 5.x lines remain supported. Upgrade 4.2 deployments to a supported release.",
+  "summary": "Django 4.2 LTS reached the end of extended support on 2026-04-07 with its last security release, 4.2.30. Deployments pinned to 4.2.x no longer receive fixes. Upgrade to a supported release: 5.2 LTS, 6.0 or 6.1.",
   "confidence": "CONFIRMED",
   "impact": "ACTION",
   "affected_versions": ["4.2"],
@@ -13,25 +13,36 @@
   "evidences": [
     {
       "source": {
+        "name": "djangoproject/security-releases-2026-04-07",
+        "url": "https://www.djangoproject.com/weblog/2026/apr/07/security-releases/",
+        "authority": "official",
+        "fetched_at": "2026-12-28T00:00:00Z"
+      },
+      "excerpt": "With the release of 4.2.30, Django 4.2 has reached the end of extended support; users are encouraged to upgrade to Django 5.2 or later.",
+      "announcement_date": "2026-04-07",
+      "effective_date": "2026-04-07"
+    },
+    {
+      "source": {
         "name": "djangoproject/download",
         "url": "https://www.djangoproject.com/download/",
         "authority": "official",
-        "fetched_at": "2026-09-25T00:00:00Z"
+        "fetched_at": "2026-12-28T00:00:00Z"
       },
-      "excerpt": "Django 4.2 LTS is no longer supported; only currently maintained releases receive security updates.",
-      "announcement_date": "2026-04-01",
-      "effective_date": "2026-04-30"
+      "excerpt": "4.2 LTS is listed under unsupported previous releases, which no longer receive security updates or bug fixes; its extended support ended April 7, 2026. Supported: 5.2 LTS, 6.0 and 6.1.",
+      "announcement_date": "2026-04-07",
+      "effective_date": "2026-04-07"
     },
     {
       "source": {
         "name": "endoflife.date/django",
         "url": "https://endoflife.date/django",
         "authority": "secondary",
-        "fetched_at": "2026-09-25T00:00:00Z"
+        "fetched_at": "2026-12-28T00:00:00Z"
       },
-      "excerpt": "Django 4.2 cycle ended 2026-04-30; 5.x cycles remain maintained.",
-      "announcement_date": "2026-04-01",
-      "effective_date": "2026-04-30"
+      "excerpt": "Django 4.2 cycle ended 2026-04-07 (latest 4.2.30); 5.2, 6.0 and 6.1 remain maintained; 5.0 and 5.1 have ended.",
+      "announcement_date": "2026-04-07",
+      "effective_date": "2026-04-07"
     }
   ]
 }

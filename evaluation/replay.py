@@ -30,6 +30,9 @@ from analyzers.lifecycle_events import finding_to_event  # noqa: E402
 from core.schema.models import OSSEvent  # noqa: E402
 
 FIXTURES = ROOT / "data" / "fixtures"
+#: Curated events as the registered dataset recorded them. The copies in
+#: data/fixtures ship to users and are refreshed; these never change.
+FROZEN_EVENTS = Path(__file__).resolve().parent / "frozen_events"
 
 
 def as_of_time(spec: dict[str, Any]) -> datetime:
@@ -52,7 +55,9 @@ def _from_raw_bundle(spec: dict[str, Any]) -> OSSEvent:
 
 
 def _from_event_file(spec: dict[str, Any]) -> OSSEvent:
-    data = json.loads((FIXTURES / spec["fixture"] / "event.json").read_text("utf-8"))
+    frozen = FROZEN_EVENTS / spec["fixture"] / "event.json"
+    path = frozen if frozen.exists() else FIXTURES / spec["fixture"] / "event.json"
+    data = json.loads(path.read_text("utf-8"))
     return OSSEvent(**data)
 
 
