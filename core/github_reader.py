@@ -116,6 +116,7 @@ SUPPORTED_LOCKFILES = {
     "Pipfile.lock",
     "pnpm-lock.yaml",
     "yarn.lock",
+    "bun.lock",
 }
 
 SUPPORTED_SBOMS = {
@@ -136,7 +137,6 @@ SUPPORTED_INVENTORIES = {
 # repository built on them reading COMPLETE (unknown stays unknown).
 UNSUPPORTED_DEPENDENCY_FILES = {
     "Pipfile",
-    "bun.lock",
     "bun.lockb",
     "gradle.lockfile",
     "environment.yml",
@@ -345,9 +345,7 @@ def _get_repo_revision(
                         context="get_repo_metadata",
                     )
                 ]
-            ref = client.get(
-                f"{GITHUB_API}/repos/{repo.full_name}/commits/{default_branch}"
-            )
+            ref = client.get(f"{GITHUB_API}/repos/{repo.full_name}/commits/{default_branch}")
             errors = _handle_response(ref, "get_repo_revision", repo)
             if errors:
                 return errors
@@ -602,7 +600,7 @@ def _unsupported_reason(path: str, node_lock_dirs: set[str]) -> str | None:
     """Why a recognised but unreadable dependency file was not inspected.
 
     Returns None for files that are not dependency files. ``package.json``
-    is read through the npm, pnpm or Yarn lockfile beside it, so it is only
+    is read through the npm, pnpm, Yarn or Bun lockfile beside it, so it is only
     reported when that lockfile is absent. Requirements variants are read
     (v0.18.0 S2) and never reach here.
     """
@@ -614,7 +612,7 @@ def _unsupported_reason(path: str, node_lock_dirs: set[str]) -> str | None:
             return None
         return (
             f"{path}: {UNSUPPORTED_REASON} "
-            "(no package-lock.json, pnpm-lock.yaml or yarn.lock beside it)"
+            "(no package-lock.json, pnpm-lock.yaml, yarn.lock or bun.lock beside it)"
         )
     return None
 
@@ -696,7 +694,7 @@ def discover_dependency_files(
         e.get("path", "").rpartition("/")[0]
         for e in entries
         if e.get("type") == "blob"
-        and e.get("path", "").rpartition("/")[2] in {"pnpm-lock.yaml", "yarn.lock"}
+        and e.get("path", "").rpartition("/")[2] in {"pnpm-lock.yaml", "yarn.lock", "bun.lock"}
     }
     paired_lockfiles = {
         e.get("path", "")
@@ -825,7 +823,7 @@ def discovery_scope(
         "commit": commit,
         "file_patterns": list(DISCOVERY_PATTERNS),
         "recognised_not_read": sorted(UNSUPPORTED_DEPENDENCY_FILES)
-        + ["package.json (without package-lock.json, pnpm-lock.yaml or yarn.lock)"],
+        + ["package.json (without package-lock.json, pnpm-lock.yaml, yarn.lock or bun.lock)"],
         "skipped_directories": skipped,
         "tree_entries": discovery.tree_entries,
         "limits": {

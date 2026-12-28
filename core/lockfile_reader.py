@@ -1,6 +1,6 @@
 """Lockfile readers - pinned entries become checkable dependencies.
 
-Supported lockfiles, including package-lock.json, pnpm-lock.yaml, yarn.lock,
+Supported lockfiles, including package-lock.json, pnpm-lock.yaml, yarn.lock, bun.lock,
 poetry.lock, uv.lock, Pipfile.lock, and Cargo.lock, normalize into the same dependency shapes
 the watchlist and SBOM paths use (`{kind: package, package,
 ecosystem, version}`) and feed `core.risk.check.check_dependency`
@@ -375,10 +375,12 @@ def is_uv_lock_doc(doc: dict[str, Any]) -> bool:
 
 #: Official PyPI simple index URLs. A package from any other index (a company
 #: index, a mirror) is skipped: its name on pypi.org may be another project.
-_PYPI_INDEXES = frozenset({
-    "https://pypi.org/simple",
-    "https://pypi.python.org/simple",
-})
+_PYPI_INDEXES = frozenset(
+    {
+        "https://pypi.org/simple",
+        "https://pypi.python.org/simple",
+    }
+)
 
 
 def _is_pypi_index(url: Any) -> bool:
@@ -795,7 +797,10 @@ def _read_pnpm_doc(doc: dict[str, Any], pins: LockedDigests) -> list[str]:
         if (
             any(k in resolution for k in ("type", "repo", "commit", "directory"))
             or tarball is not None
-            and (not isinstance(tarball, str) or not tarball.startswith("https://registry.npmjs.org/"))
+            and (
+                not isinstance(tarball, str)
+                or not tarball.startswith("https://registry.npmjs.org/")
+            )
         ):
             skipped.append(f"`{key}`: resolution is not from the public npm registry")
             continue
@@ -806,6 +811,70 @@ def _read_pnpm_doc(doc: dict[str, Any], pins: LockedDigests) -> list[str]:
     return skipped
 
 
+_BUN_NPM_REGISTRY = "https://registry.npmjs.org/"
+#: A string, or a comma directly before a closing bracket. Strings are matched
+#: whole (an unterminated one to the end), so commas inside them are kept.
+_BUN_STRING_OR_TRAILING_COMMA = re.compile(r'"(?:[^"\\]|\\.)*"?|,(?=\s*[}\]])', re.DOTALL)
+
+
+def _is_bun_doc(doc: Any) -> bool:
+    """npm also has an integer ``lockfileVersion``; only Bun has ``workspaces`` beside it."""
+    return (
+        isinstance(doc, dict)
+        and isinstance(doc.get("lockfileVersion"), int)
+        and isinstance(doc.get("workspaces"), dict)
+    )
+
+
+def _parse_bun(text: str) -> dict[str, Any] | None:
+    """``bun.lock`` is JSON with trailing commas. None when the text is something else."""
+    if not text.lstrip().startswith("{"):
+        return None
+    plain = _BUN_STRING_OR_TRAILING_COMMA.sub(lambda m: "" if m[0] == "," else m[0], text)
+    try:
+        doc = loads_json(plain, "lockfile")
+    except json.JSONDecodeError:
+        return None
+    return doc if _is_bun_doc(doc) else None
+
+
+def _bun_pins(doc: dict[str, Any]) -> tuple[LockedDigests, list[str]]:
+    """Registry packages of a ``bun.lock``; everything else is skipped with a reason.
+
+    A registry entry is ``[name@version, registry, info, integrity]``, where an
+    empty registry means the public npm registry. The key is the install path,
+    so an alias is read under its real name.
+    """
+    if doc["lockfileVersion"] not in (0, 1):
+        raise ValueError("bun lockfile must declare a supported lockfileVersion (0 or 1)")
+    packages = doc.get("packages", {})
+    if not isinstance(packages, dict):
+        raise ValueError("bun lockfile `packages` must be a mapping")
+    pins: LockedDigests = {}
+    skipped: list[str] = []
+    for key, entry in packages.items():
+        if not isinstance(entry, list) or not entry or not isinstance(entry[0], str):
+            skipped.append(f"`{key}`: package entry is not a list that starts with name@version")
+            continue
+        name, _, version = entry[0].rpartition("@")
+        if not _NPM_NAME_RE.fullmatch(name) or not _SEMVER_RE.fullmatch(version):
+            skipped.append(
+                f"`{key}`: no pinned npm package identity (workspace, link, file, git or URL)"
+            )
+            continue
+        registry = entry[1] if len(entry) > 1 else None
+        if not isinstance(registry, str) or (
+            registry and not registry.startswith(_BUN_NPM_REGISTRY)
+        ):
+            skipped.append(f"`{key}`: resolution is not from the public npm registry")
+            continue
+        record = pins.setdefault(("npm", name, version), {"integrity": []})
+        integrity = entry[3] if len(entry) > 3 else None
+        if isinstance(integrity, str):
+            record["integrity"].extend(integrity.split())
+    return pins, skipped
+
+
 def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
     """One lockfile from disk -> (dependencies, skipped, format).
 
@@ -813,14 +882,15 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
     from the filename: JSON with an integer `lockfileVersion` is npm;
     TOML with `metadata.lock-version` is poetry; TOML with an integer root
     `version` is Cargo. YAML with pnpm's lock version and package or importer
-    structure is pnpm. All formats share the SBOM-sized cap.
+    structure is pnpm. JSON with both an integer `lockfileVersion` and
+    `workspaces`, with or without trailing commas, is Bun. All formats share the SBOM-sized cap.
     """
     data = read_bytes(path, MAX_LOCKFILE_BYTES, "lockfile")
     try:
         doc = loads_json(data, "lockfile")
     except (json.JSONDecodeError, UnicodeDecodeError):
         doc = None
-    if isinstance(doc, dict):
+    if isinstance(doc, dict) and not _is_bun_doc(doc):
         if isinstance(doc.get("lockfileVersion"), int):
             return (*load_package_lock_doc(doc), "npm")
         if is_composer_lock_doc(doc):
@@ -838,6 +908,11 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
         text = data.decode("utf-8")
     except UnicodeDecodeError as e:
         raise ValueError(f"lockfile is not UTF-8 text: {e}") from None
+    bun_doc = _parse_bun(text)
+    if bun_doc is not None:
+        pins, skipped = _bun_pins(bun_doc)
+        deps = [_pinned_dep(package, ecosystem, version) for ecosystem, package, version in pins]
+        return deps, skipped, "bun"
     pnpm_docs = _parse_pnpm_yaml(text)
     if pnpm_docs is not None:
         pins, skipped = _pnpm_pins(pnpm_docs)
@@ -886,7 +961,11 @@ def lockfile_digests(path: str) -> LockedDigests:
     except (json.JSONDecodeError, UnicodeDecodeError):
         doc = None
     out: LockedDigests = {}
-    if isinstance(doc, dict) and isinstance(doc.get("lockfileVersion"), int):
+    if (
+        isinstance(doc, dict)
+        and isinstance(doc.get("lockfileVersion"), int)
+        and not _is_bun_doc(doc)
+    ):
         packages = doc.get("packages")
         if isinstance(packages, dict):
             for key, entry in packages.items():
@@ -906,6 +985,14 @@ def lockfile_digests(path: str) -> LockedDigests:
         }
     try:
         lock_text = data.decode("utf-8")
+        bun_doc = _parse_bun(lock_text)
+        if bun_doc is not None:
+            pins, _ = _bun_pins(bun_doc)
+            return {
+                key: {"integrity": sorted(set(value["integrity"]))}
+                for key, value in pins.items()
+                if value["integrity"]
+            }
         pnpm_docs = _parse_pnpm_yaml(lock_text)
         if pnpm_docs is not None:
             pins, _ = _pnpm_pins(pnpm_docs)

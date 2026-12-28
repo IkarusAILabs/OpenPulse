@@ -538,7 +538,7 @@ holds inside a file: a manifest that declares dependencies but yields
 none must refuse or record skips, never return a silent empty set
 (the namespaced pom.xml regression, #112).
 
-Files OpenPulse recognises but cannot read, such as `bun.lock` and
+Files OpenPulse recognises but cannot read, such as `bun.lockb` and
 `gradle.lockfile`, are listed as not inspected, so coverage is PARTIAL
 (v0.16.0 S1). A `Pipfile` is also listed unless a `Pipfile.lock` in the
 same directory covers it.
@@ -573,16 +573,17 @@ today that needs `--fail-on-partial`.
 Monorepos (v0.18.0 S5): every member is found and read, or listed as not
 inspected. `packages/`, the conventional monorepo directory, is searched;
 only NuGet's restore folder under it (`packages/<Id>.<version>/`) is
-skipped. A `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock` covers the
+skipped. A `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` covers the
 `package.json` in the same directory. An npm workspace's `package-lock.json` also covers
 the members it lists. A `package.json` with neither form of coverage is
-listed as not inspected. pnpm and Yarn workspace members are not yet covered
-through a root `pnpm-lock.yaml` or `yarn.lock`, so in such a monorepo each
+listed as not inspected. pnpm, Yarn and Bun workspace members are not yet covered
+through a root `pnpm-lock.yaml`, `yarn.lock` or `bun.lock`, so in such a monorepo each
 member's `package.json` makes coverage PARTIAL. pnpm and Yarn Berry (v2+)
 lockfiles usually don't record which registry a package came from (it is set
 in `.npmrc` or `.yarnrc.yml`), so a package from a private default registry
 is read as the public npm package of the same name; Yarn v1 records the URL
-of each tarball, and anything not from the public registry is skipped. OpenPulse reads `uv.lock` and `Pipfile.lock`
+of each tarball, and anything not from the public registry is skipped. `bun.lock`
+records any registry other than the public one, and those packages are skipped. OpenPulse reads `uv.lock` and `Pipfile.lock`
 wherever it finds them in the search scope. A Cargo
 workspace root is read (`[workspace.dependencies]`, or a note for a
 virtual manifest that declares none), as are its members and Cargo.lock.

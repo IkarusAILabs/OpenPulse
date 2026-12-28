@@ -616,7 +616,7 @@ class TestUnsupportedDependencyFiles:
     def test_reported_case_is_partial_not_complete(self, monkeypatch):
         inspection = self._inspect(
             monkeypatch,
-            ["requirements.txt", "gradle.lockfile", "bun.lock", "requirements-dev.txt"],
+            ["requirements.txt", "gradle.lockfile", "bun.lockb", "requirements-dev.txt"],
             blobs={
                 "requirements.txt": "requests==2.32.0\n",
                 "requirements-dev.txt": "-r requirements.txt\npytest==8.0\n",
@@ -624,7 +624,7 @@ class TestUnsupportedDependencyFiles:
         )
 
         assert inspection.coverage == COVERAGE_PARTIAL
-        for name in ("gradle.lockfile", "bun.lock"):
+        for name in ("gradle.lockfile", "bun.lockb"):
             assert any(
                 r.startswith(f"{name}: dependency file not supported")
                 for r in inspection.coverage_reasons
@@ -669,7 +669,6 @@ class TestUnsupportedDependencyFiles:
         "path",
         [
             "Pipfile",
-            "bun.lock",
             "bun.lockb",
             "gradle.lockfile",
             "environment.yml",
