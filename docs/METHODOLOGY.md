@@ -81,9 +81,11 @@ An OSV range is a **union of intervals**: events are walked in
 version order, `introduced` opens an interval and `fixed` (exclusive)
 or `last_affected` (inclusive) closes it, so `introduced 1.0, fixed
 1.2, introduced 2.0, fixed 2.3` covers `[1.0, 1.2)` and `[2.0, 2.3)`.
-Only `SEMVER` and `ECOSYSTEM` ranges are evaluated: `GIT` ranges need
-commit-graph reasoning and are `None`, as is any unknown range type
-and any version at or past a `limit`. An advisory is cleared for a
+Only `SEMVER` and `ECOSYSTEM` ranges are evaluated. `GIT` ranges need
+commit-graph reasoning: an entry with only `GIT` ranges is `None`, and
+one that also has a version range is decided by the version range. Any
+other range type is `None`, and so is any version at or past a `limit`.
+An advisory is cleared for a
 version only when **every** affected entry decides `False`; one
 undetermined entry withholds the clearance. Withdrawn advisories
 assert nothing. Versions carrying an epoch (`1:2.3`, `1!2.3`) are not

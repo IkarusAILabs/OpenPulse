@@ -2,6 +2,16 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
+## Unreleased
+
+### Upgrade notes
+
+- **Fewer package-only `AFFECTED` results.** A pinned version outside an advisory's version range is now cleared where a `GIT` range in the same entry used to withhold the answer, so a `--fail-on` gate that failed on such a result can pass.
+
+### Fixed
+
+- **A `GIT` range no longer withholds a version range's answer.** PYSEC records often list the same fix as commits and as versions. The commit range cannot be compared with a version, and it left the whole entry undetermined: `websockets==15.0.1` was reported affected by CVE-2021-33880, fixed in 9.1. An entry with only `GIT` ranges stays undetermined.
+
 ## 0.25.0 "More Lockfiles" — 2026-12-21
 
 Four more lockfile formats for npm and PyPI, a fix for a misread endoflife.date field, and the read-only Community Watch pilot. No evidence-contract version change.
