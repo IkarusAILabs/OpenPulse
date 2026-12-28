@@ -106,7 +106,7 @@ def test_event_without_effective_date_has_no_deadline():
 
 
 def test_aged_out_history_is_outside_the_lookback():
-    """The 159-day-old django EOL is newly-effective only for a while: past
+    """The 182-day-old django EOL is newly-effective only for a while: past
     the window's lookback it is history the monthly report narrates, not a
     deadline a customer can still act on."""
     event = _as_event(json.load(open("data/fixtures/django-eol/event.json")))
@@ -117,11 +117,11 @@ def test_aged_out_history_is_outside_the_lookback():
     wide = build_digest(
         [verdict], [event], ledger_root=None, today=date(2026, 10, 6), window_days=300
     )
-    # 159 days past effective still counts as newly-effective at 300.
+    # 182 days past effective still counts as newly-effective at 300.
     entry = wide["entries"][0]
-    assert entry["days_until_effective"] == -159
+    assert entry["days_until_effective"] == -182
     md = render_digest_md(wide)
-    assert "effective 159 days ago - OVERDUE" in md
+    assert "effective 182 days ago - OVERDUE" in md
 
 
 def test_newly_effective_change_is_in_the_digest():

@@ -32,7 +32,7 @@
         "name": "github/bitnami-containers#83267",
         "url": "https://github.com/bitnami/containers/issues/83267",
         "authority": "official",
-        "fetched_at": "2026-09-25T00:00:00Z"
+        "fetched_at": "2026-12-28T00:00:00Z"
       },
       "excerpt": "As of August 28th, 2025, the Bitnami public catalog will undergo changes: disable Debian-based image generation, move existing versioned tags to Bitnami Legacy repository (docker.io/bitnamilegacy) with no further updates or support; free images limited to latest tag via bitnamisecure; Helm/container source stays Apache-2.0 on GitHub. Deletion postponed to September 29th with brownouts Aug 28, Sep 2, Sep 17.",
       "announcement_date": "2025-07-16",
@@ -43,7 +43,7 @@
         "name": "github/bitnami-charts#35164",
         "url": "https://github.com/bitnami/charts/issues/35164",
         "authority": "official",
-        "fetched_at": "2026-09-25T00:00:00Z"
+        "fetched_at": "2026-12-28T00:00:00Z"
       },
       "excerpt": "Upcoming changes to the Bitnami catalog (effective August 28th, 2025): since Aug 28 no new Bitnami container images or Helm charts published to Docker Hub in OCI format; legacy assets archived in Bitnami Legacy repository; public catalog switches to limited community-tier latest-only subset.",
       "announcement_date": "2025-07-16",
@@ -54,7 +54,7 @@
         "name": "broadcom/official-blog",
         "url": "https://community.broadcom.com/tanzu/blogs/beltran-rueda-borrego/2025/08/18/how-to-prepare-for-the-bitnami-changes-coming-soon",
         "authority": "official",
-        "fetched_at": "2026-09-25T00:00:00Z"
+        "fetched_at": "2026-12-28T00:00:00Z"
       },
       "excerpt": "Starting August 28th, Bitnami archives its OCI registry to Bitnami Legacy; users must update pipelines/mirrors/clusters. Options: switch to Bitnami Secure Images (recommended, full version support) or Bitnami Legacy (unsupported snapshot, temporary, copy images to own registry).",
       "announcement_date": "2025-08-18",

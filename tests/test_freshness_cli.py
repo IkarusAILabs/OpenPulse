@@ -14,7 +14,7 @@ from click.testing import CliRunner
 
 from cli.main import cli
 
-DJANGO_EOL = "data/fixtures/django-eol/event.json"  # complete scope, fetched 2026-09-25
+DJANGO_EOL = "data/fixtures/django-eol/event.json"  # complete scope, fetched 2026-12-28
 
 
 @pytest.fixture
@@ -36,15 +36,15 @@ def _attest(watchlist, *flags, event=DJANGO_EOL):
 
 
 def test_a_fresh_complete_scope_clears(watchlist):
-    doc, notice = _attest(watchlist, "--as-of", "2026-10-01")
+    doc, notice = _attest(watchlist, "--as-of", "2027-01-10")
     assert doc["assessment"]["relationship"] == "NOT_AFFECTED"
     assert doc["evaluation_context"] == {
-        "as_of": "2026-10-01T00:00:00Z",
+        "as_of": "2027-01-10T00:00:00Z",
         "freshness_bound_applied": True,
         "max_evidence_age_days": 90,
         "unresolved_identity": "undetermined",
     }
-    assert "90-day freshness bound as of 2026-10-01" in notice
+    assert "90-day freshness bound as of 2027-01-10" in notice
 
 
 def test_a_stale_event_cannot_clear_by_default(watchlist):
@@ -54,7 +54,7 @@ def test_a_stale_event_cannot_clear_by_default(watchlist):
 
 
 def test_the_bound_is_configurable(watchlist):
-    doc, _ = _attest(watchlist, "--as-of", "2026-10-01", "--max-evidence-age-days", "3")
+    doc, _ = _attest(watchlist, "--as-of", "2027-01-10", "--max-evidence-age-days", "3")
     assert doc["assessment"]["relationship"] == "RELATED"
     assert doc["evaluation_context"]["max_evidence_age_days"] == 3
 
@@ -80,7 +80,7 @@ def test_a_contradicted_event_never_clears_even_in_replay(watchlist, tmp_path):
     data["evidences"][1]["relation"] = "contradicts"
     contested = tmp_path / "contested.json"
     contested.write_text(json.dumps(data), encoding="utf-8")
-    for flags in (("--as-of", "2026-10-01"), ("--replay",)):
+    for flags in (("--as-of", "2027-01-10"), ("--replay",)):
         doc, _ = _attest(watchlist, *flags, event=str(contested))
         assert doc["assessment"]["relationship"] == "RELATED", flags
         assert "contested by contradicting evidence" in doc["assessment"]["reason"]

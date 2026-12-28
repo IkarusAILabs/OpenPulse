@@ -19,9 +19,9 @@ _ARGS = [
     "data/fixtures/django-eol/event.json",
     "--event",
     "data/fixtures/bitnami/event.json",
-    # Inside the fixtures' 90-day freshness bound (fetched 2026-09-25).
+    # Inside the fixtures' 90-day freshness bound (fetched 2026-12-28).
     "--as-of",
-    "2026-10-01",
+    "2027-01-10",
 ]
 
 

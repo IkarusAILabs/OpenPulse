@@ -51,6 +51,7 @@ SOURCE_GLOBS = (
     "data/canonical_projects.yaml",
     "data/fixtures/**/*.json",
     "evaluation/cases/*.json",
+    "evaluation/frozen_events/**/*.json",
     "evaluation/retrospective/cases/*.json",
     "evaluation/retrospective/events/**/*",
     "evaluation/representations/**/*.json",

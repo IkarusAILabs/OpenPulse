@@ -226,7 +226,7 @@ def test_current_mode_is_the_default_and_bounds_evidence_age():
         "freshness_bound_applied": True,
         "unresolved_identity": "undetermined",
     }
-    assert out["verdict"]["relationship"] == "NOT_AFFECTED"  # 2026-09 evidence is fresh
+    assert out["verdict"]["relationship"] == "NOT_AFFECTED"  # the bundled evidence is fresh
     assert out["note"] == agent_tools.NOTE
 
 
@@ -256,7 +256,8 @@ def test_bound_is_configurable():
         version="5.0",
         ecosystem="PyPI",
         live=False,
-        today=TODAY,
+        # The bundled event was fetched on 2026-12-28.
+        as_of=datetime(2027, 1, 10, tzinfo=timezone.utc),
         max_evidence_age_days=7,
     )
     assert out["evaluation_context"]["max_evidence_age_days"] == 7
