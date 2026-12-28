@@ -2,6 +2,20 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
+## Unreleased
+
+### Fixed
+
+- **The bundled Bitnami Spark event is current again.** Its evidence, fetched on 2026-10-07, would have passed the 90-day freshness bound after 5 January 2027. The announcement and both Docker Hub repositories were fetched again on 2026-12-28; the registry still shows the same 936 legacy tags and none under `docker.io/bitnami/spark`. Three statements are corrected: not every old image was to be copied to the legacy repository, `latest` is not one of the 859 version-like tags, and Bitnami recommends its paid images for production rather than requiring them.
+
+### Added
+
+- **`scripts/check_event_age.py`** lists when each bundled event reaches the freshness bound and warns 21 days ahead. It always exits 0. A separate weekly workflow, `event-age`, runs it and fails when an event needs a refresh, so that GitHub notifies a maintainer; it never runs on a pull request.
+
+### Research
+
+- **The registered evaluation keeps the Spark event it was run on,** byte-identical, in `evaluation/frozen_events/`. No published result changes.
+
 ## 0.26.0 "Version Ranges Decide" — 2026-12-28
 
 A pinned version that an advisory's version range excludes is no longer reported as affected because the same entry also lists commits, and the bundled events are current again. No evidence-contract version change.

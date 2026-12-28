@@ -278,6 +278,22 @@ disclosure-to-impact spans. Effective-date rules always take
 precedence over the window; a 365-day research window backstops
 unknown-announcement cases.
 
+### Bundled events (maintainers)
+
+The curated events shipped with OpenPulse (`CURATED_EVENTS` in
+`core/agent_tools.py`) stop clearing dependencies once their newest
+evidence is more than 90 days old. The `event-age` workflow runs this
+every Monday and fails when an event needs a refresh; it never runs on a
+pull request. Run it before each release too:
+
+    python scripts/check_event_age.py
+
+It lists the last day each event can clear a dependency and warns
+21 days ahead. It always exits 0. To refresh an event, fetch every cited
+source again, correct what changed, and set `fetched_at` only for the
+sources fetched. If the registered evaluation replays the event, first
+keep the old file unchanged in `evaluation/frozen_events/`.
+
 ## Public/internal/debug information boundary
 
 Monthly Markdown reports are website-facing. Every report field is
