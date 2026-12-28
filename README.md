@@ -52,7 +52,7 @@ What makes the evidence usable:
 **For AI coding agents.** `openpulse mcp` is an [MCP](https://modelcontextprotocol.io) server, so Claude Code, Cursor, Copilot and other clients can ask before they change a dependency:
 
 ```bash
-pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.27.0"
+pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.27.1"
 claude mcp add openpulse -- openpulse mcp      # Claude Code
 ```
 
@@ -94,7 +94,7 @@ permissions:
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with: {persist-credentials: false}
-  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.27.0
+  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.27.1
     with:
       manifest: requirements.txt
       fail-on: action        # fail only on ACTION/CRITICAL upstream findings
@@ -206,6 +206,13 @@ The full list, including what an attacker with write access to local history can
 - **Quality:** more than 2,100 offline tests (count reported by CI), `ruff` clean, CI on Linux and Windows with CodeQL, pip-audit, a lock-drift check, a deterministic SBOM and a secret tripwire. Every install is hash-checked against complete locks.
 
 ## What's new
+
+**v0.27.1:** a security release for `openpulse gate`. Upgrade if you gate lockfiles.
+
+- **Changed hashes that passed now fail:** in `uv.lock`, `Pipfile.lock`, `pnpm-lock.yaml` and `yarn.lock`, in npm v1 lockfiles, and in every copy of an npm package installed at several paths.
+- **Removed hashes fail too,** when there is a base to compare with.
+- **`pylock.toml` is refused.** It was read as a lockfile with no packages, so it passed.
+- **`bun.lock` is read.**
 
 **v0.27.0 "Asked and Answered":** a package that was never asked about no longer reads as evaluated.
 
