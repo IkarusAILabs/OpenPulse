@@ -30,7 +30,7 @@ The research scripts use only the standard library and the packages already pinn
 |---|---|---|
 | Validate the case sets | `python research/scripts/validate_dataset.py` | `valid ... 27 events, 167 cases, 0 independently labelled, sha256 70832760ff41` and the dev equivalent; exit 0 |
 | Reference oracle and invariants | `python conformance/matrix.py`; `python conformance/randomized.py --cases 100000 --seed 7`; `python conformance/invariants.py` | 6,195 cases (6,123 conform, 72 label-only); 100,000 conform; 12,000 cases, 0 violations |
-| Defect re-injection (about 3 min) | `python conformance/mutation.py` | `caught 23 of 23 mutants` |
+| Defect re-injection (about 3 min) | `python conformance/mutation.py` | `caught 23 of 23 mutants`; `results/mutation.json` unchanged |
 | Baselines and OpenPulse on the same cases | `python research/scripts/evaluate.py retro` (and `dev`) | per-policy category counts |
 | Metrics and intervals | `python research/scripts/inference.py retro` | k/n with intervals |
 | Cross-version comparison | `python research/scripts/compare.py retro` | `after fixes (abcb685) -> current: 0/167 pairs changed` |
@@ -50,6 +50,7 @@ The research scripts use only the standard library and the packages already pinn
 3. Runs every registered and post-hoc policy (`evaluate.py`). **It fails** if a baseline raises an error.
 4. Computes intervals and paired comparisons (`inference.py`), and compares versions (`compare.py`). **It fails** if versions evaluated different case files. Injects one wrong curated identity alias per reference and records the outcomes (`identity_faults.py`). Re-scores every policy under each label set (`label_sensitivity.py`); **it fails** if an AI-panel label file differs from the hash in `labelling/ai-panel-2026-11/LOCK.json`.
 5. Builds tables and figures from the result files only (`tables.py`). **It fails** if an expected result file is missing.
+   It reads the stored `conformance/results/mutation.json` and does not re-run the re-injection. The normal test suite runs its baseline and one mutant (`tests/test_mutation_campaign.py`); the full campaign is the separate command in §2.
 6. Writes `results/MANIFEST.json`, containing:
    - a SHA-256 over every source file that can change a number (line endings normalised);
    - the commit and whether the tracked tree was clean;
