@@ -3,6 +3,7 @@
 Run from the repository root:
 
     python conformance/mutation.py     # writes conformance/results/mutation.json
+    python conformance/mutation.py --only D16   # some mutants; writes nothing
 
 Each mutant re-introduces one historical defect (D1-D15) or disables one
 enforced rule (N3-N5, roles, S2) by patching a single function of the
@@ -17,10 +18,16 @@ running implementation. Three detectors are then run against it:
 A mutant is *caught* if any detector reports it. Mutants that cannot be
 expressed as one function-level change of the current code (D2, D6) are
 listed as not re-injected rather than approximated.
+
+Before any mutant runs, the unmutated code must be clean. For B to E that
+means no failure. For A it means exactly the disagreements recorded in
+``results/matrix.json``, and only of the one documented kind (a different
+label for the same unresolved answer); any other difference stops the run.
 """
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import importlib
 import inspect
@@ -306,6 +313,40 @@ def mutated(module_name: str, qualname: str, old: str, new: str):
             setattr(mod, attr, original)
 
 
+RESULTS = ROOT / "conformance" / "results"
+
+#: The one documented matrix difference (REPORT.md): the specification and the
+#: code name the same unresolved answer differently. No other kind is accepted.
+ACCEPTED_SEVERITY = "label: both unresolved"
+
+_ROW = (
+    "scope",
+    "completeness",
+    "admissibility",
+    "dependency",
+    "identity",
+    "specification",
+    "implementation",
+    "severity",
+)
+
+
+def _matrix_deviations() -> list[str]:
+    """How the matrix differs from the accepted differences; empty if it does not."""
+    recorded = json.loads((RESULTS / "matrix.json").read_text(encoding="utf-8"))
+    expected = Counter(tuple(r[k] for k in _ROW) for r in recorded["disagreements"])
+    observed = Counter(
+        tuple(r[k] for k in _ROW) for r in matrix.run()["rows"] if r["severity"] != "conform"
+    )
+    # A recorded disagreement of another kind is a failure, not an expectation.
+    unacceptable = Counter({row: n for row, n in expected.items() if row[-1] != ACCEPTED_SEVERITY})
+    return (
+        [f"unexpected: {row}" for row in (observed - expected).elements()]
+        + [f"recorded but not observed: {row}" for row in (expected - observed).elements()]
+        + [f"recorded but not acceptable: {row}" for row in unacceptable.elements()]
+    )
+
+
 def _matrix_signature() -> Counter:
     result = matrix.run()
     return Counter(
@@ -355,20 +396,42 @@ def _regression_failures() -> int:
     return 0 if code == 0 else 1
 
 
-def main() -> None:
-    baseline = {
-        "matrix": _matrix_signature(),
+def check_baseline() -> Counter:
+    """Refuse to start unless the unmutated code gives the expected results.
+
+    Returns the matrix signature that mutants are compared with.
+    """
+    deviations = _matrix_deviations()
+    failures = {
+        "matrix": len(deviations),
         "random": _randomized_failures(),
         "tests": _regression_failures(),
         "versions": _differential_failures(),
         "invariants": _invariant_failures(),
     }
-    if any(baseline.values()):
-        raise SystemExit(f"the unmutated baseline already fails: {baseline}")
+    if any(failures.values()):
+        shown = "".join(f"\n  {line}" for line in deviations[:5])
+        raise SystemExit(f"the unmutated baseline already fails: {failures}{shown}")
+    return _matrix_signature()
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Re-inject known defects; see the module text.")
+    parser.add_argument(
+        "--only",
+        action="append",
+        metavar="ID",
+        choices=[m[0] for m in MUTANTS],
+        help="run only this mutant (repeatable) and write no result file",
+    )
+    only = parser.parse_args(argv).only
+    baseline = check_baseline()
     rows = []
     for mutant_id, description, module, qualname, old, new in MUTANTS:
+        if only and mutant_id not in only:
+            continue
         with mutated(module, qualname, old, new):
-            a = _matrix_signature() != baseline["matrix"]
+            a = _matrix_signature() != baseline
             b = _randomized_failures() > 0
             c = _regression_failures() > 0
             d = _differential_failures() > 0
@@ -396,9 +459,10 @@ def main() -> None:
         f"caught {caught} of {len(rows)} mutants ({independent} without the regression "
         f"tests); not re-injected: {sorted(NOT_REINJECTED)}"
     )
-    out = ROOT / "conformance" / "results"
-    out.mkdir(exist_ok=True)
-    (out / "mutation.json").write_text(
+    if only:
+        return  # a partial run never replaces the published result
+    RESULTS.mkdir(exist_ok=True)
+    (RESULTS / "mutation.json").write_text(
         json.dumps(
             {
                 "mutants": rows,

@@ -20,7 +20,7 @@ Status: proposed; the owner confirms or removes each item.
 
 | | OpenPulse | SafeAI |
 |---|---|---|
-| Releases since 2026-10-31 | v0.9.0 to v0.21.0 (13 releases in 12 days) | v2.8 to v2.16, then the credibility track |
+| Releases since 2026-10-31 | v0.9.0 to v0.21.0 (15 releases in 12 days, counting the patch releases v0.11.1 and v0.16.1) | v2.8 to v2.16, then the credibility track |
 | Research work since then | `papers/` last changed 2026-10-31. Track T study tooling built (TR1–TR4, TR6 ready) | Credibility track opened 2026-11-07: protocols, tooling, C-5 census run, C-2 targets confirmed, C-3 search, C-8 ledger, G-1 and G-2 |
 | What every open research step waits for | A person | A person |
 
@@ -29,7 +29,7 @@ Every research item that is still open in either repository waits on one of two 
 - **an owner-only step** (an account, a signature, a decision), or
 - **two people who can label independently** and settle their disagreements by recorded discussion (no third person is needed since 2026-12-21; see §3).
 
-None waits on code. The 13 OpenPulse releases did not move a paper, and more releases will not.
+None waits on code. The 15 OpenPulse releases did not move a paper, and more releases will not.
 
 **Open owner-only steps** (nobody else is needed):
 
@@ -62,7 +62,7 @@ None waits on code. The 13 OpenPulse releases did not move a paper, and more rel
 - the agent-cause fix F-17, decision invariants I1–I8, and the 23-mutant campaign;
 - a draft journal manuscript (`research/paper/`), the label-sensitivity analysis and the AI-panel labelling run.
 
-A disk failure loses all of it. A known P0 defect is fixed locally and not in thirteen releases.
+A disk failure loses all of it. A known P0 defect is fixed locally and not in fifteen releases. *(Corrected 2026-12-28 from "thirteen", which left out two patch releases. Counted as the version tags after the audit of 2026-10-31 that do not contain #365 (`c32ff9a`): v0.9.0 to v0.21.0, including v0.11.1 and v0.16.1. The seven tags before the audit, v0.5.0 to v0.8.0, give the same wrong answer for the audit's example, `docker.io/bitnami/postgresql:16` against a project-wide event.)*
 
 **Deadlines for the current conference cycle have passed.** MSR 2027 technical papers closed 2026-10-23, FSE 2027 research papers 2026-10-02, and ICSE 2027 is closed. Still open: the MSR 2027 industry track (2026-12-18) and the FSE 2027 industry track (2027-01-23). Dates are from the conference sites on 2026-11-15; check them before relying on them.
 
