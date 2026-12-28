@@ -1,0 +1,38 @@
+name: Wrong or missing result
+description: OpenPulse says a package is affected when it is not, or misses one that is.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        If the wrong result could be used to hide a real problem from other
+        users, please report it privately instead, through **Security →
+        Report a vulnerability**.
+  - type: input
+    id: package
+    attributes:
+      label: Package, version and ecosystem
+      placeholder: "redis 5.0.1, PyPI"
+    validations:
+      required: true
+  - type: textarea
+    id: got
+    attributes:
+      label: What OpenPulse said
+      description: The command you ran and its output. Remove private package names, paths and tokens.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What it should say, and your source
+      description: A link to the advisory, release note or registry page.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OpenPulse version or commit
+    validations:
+      required: true
