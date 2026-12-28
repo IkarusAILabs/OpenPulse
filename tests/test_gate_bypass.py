@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 import yaml
@@ -314,7 +315,7 @@ DIGEST_LOCKS = {
 
 
 def _registry(url):
-    if "pypi.org" in url:
+    if urlsplit(url).hostname == "pypi.org":
         return 200, {"urls": [{"filename": "d.whl", "digests": {"sha256": SHA_GOOD}}]}
     return 200, {"dist": {"integrity": SRI_GOOD}}
 
