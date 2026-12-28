@@ -2496,6 +2496,8 @@ _GLYPH_FALLBACKS = {
     "✅": "[ok]",
     "ℹ️": "[related]",
     "ℹ": "[related]",
+    "⚠️": "[warning]",
+    "⚠": "[warning]",
     "❓": "[unknown]",
     # facet status symbols (core.pulse.SYMBOL)
     "🟢": "[ok]",
@@ -2543,6 +2545,20 @@ def _echo(msg: Any = "", **kwargs: Any) -> None:
     file = kwargs.get("file")
     stream = file or (sys.stderr if kwargs.get("err") else sys.stdout)
     click.echo(_safe_text(msg, stream=stream), **kwargs)
+
+
+def _version_unconfirmed(result: Any) -> bool:
+    """Only advisories that name the package support this affected verdict.
+
+    None of them could be matched to the pinned version; the agent tools
+    count the same causes as ``package_level_unconfirmed_count``. An event
+    whose scope names the package covers every version, so it is confirmed.
+    """
+    return result.relationship == "AFFECTS_PACKAGE" and all(
+        cause.get("cause") == "security_vulnerability"
+        for cause in result.verdicts
+        if cause["affected"]
+    )
 
 
 def _evaluation_options(command):
@@ -3301,6 +3317,7 @@ def check(
     # --new-only (W4): only dependencies with a detection first recorded this
     # run are listed. The counts and every gate still cover all of them.
     newly = {item["dependency"] for item in new_report["new"]} if new_report else set()
+    unconfirmed = sum(1 for r in results if _version_unconfirmed(r))
     for dep, result in zip(deps, results):
         label = dep.get("ref") or f"{dep.get('package')}=={dep.get('version') or '?'}"
         relationship = result.relationship
@@ -3312,7 +3329,12 @@ def check(
             first_note = (
                 f" · first detected {result.first_detected}" if result.first_detected else ""
             )
-            _echo(f"🚨 {label}: AFFECTED ({relationship}){first_note}")
+            if _version_unconfirmed(result):
+                _echo(
+                    f"⚠️ {label}: PACKAGE MATCH, version not confirmed ({relationship}){first_note}"
+                )
+            else:
+                _echo(f"🚨 {label}: AFFECTED ({relationship}){first_note}")
             for verdict in result.verdicts:
                 if verdict["affected"]:
                     # A registry change (W1) says what changed, not only how it matched.
@@ -3334,14 +3356,18 @@ def check(
         )
         for reason in reasons:
             _echo(f"   - {reason}")
+    # Still counted as affected, as in every contract and by --fail-on.
+    by_package = (
+        f" ({unconfirmed} by package match only, version not confirmed)" if unconfirmed else ""
+    )
     if run_coverage in ("PARTIAL", "FAILED"):
         # S4: the count alone reads as an all-clear over an unread repository.
         _echo(
-            f"\n{affected}/{len(deps)} dependencies affected, over {run_coverage} repository "
-            "coverage: what was not inspected was not checked (see above)"
+            f"\n{affected}/{len(deps)} dependencies affected{by_package}, over {run_coverage} "
+            "repository coverage: what was not inspected was not checked (see above)"
         )
     else:
-        _echo(f"\n{affected}/{len(deps)} dependencies affected")
+        _echo(f"\n{affected}/{len(deps)} dependencies affected{by_package}")
     _echo_new(new_report)
     from core.risk.check import fail_on_threshold, strict_affected
 

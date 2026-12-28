@@ -2,6 +2,13 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
+## Unreleased
+
+### Changed
+
+- **`openpulse check` no longer shows an unconfirmed package match as `🚨 AFFECTED`.** When every advisory behind a result names the package but none could be matched to the pinned version, the line reads `⚠️ torch==2.13.0: PACKAGE MATCH, version not confirmed (AFFECTS_PACKAGE)`, and the total says how many results are of this kind. The MCP tools already count these advisories apart. Only this text changes: the result still counts as affected, and relationships, contracts, SARIF, `--digest`, webhooks, exit codes and `--fail-on` are the same. A script that searches the text for `AFFECTED (AFFECTS_PACKAGE)` needs updating.
+- **`⚠️` prints as `[warning]`** on a console that cannot show it.
+
 ## 0.26.0 "Version Ranges Decide" — 2026-12-28
 
 A pinned version that an advisory's version range excludes is no longer reported as affected because the same entry also lists commits, and the bundled events are current again. No evidence-contract version change.

@@ -49,6 +49,8 @@ They mean:
 | `celery==5.4.0` | **Unknown.** This input contains no applicable evidence for Celery. The check hasn't established that this version is unaffected. |
 | `requests` | **Skipped.** This fixture has no pinned version for it. OpenPulse does not guess a version from the package name or a range. |
 
+With advisory evidence you may also see a line such as `⚠️ torch==2.13.0: PACKAGE MATCH, version not confirmed (AFFECTS_PACKAGE)`. An advisory names the package, but OpenPulse could not establish whether it covers your version. Read the advisory before acting. The result still counts as affected, in the total and for `--fail-on`.
+
 A **related** finding tells you that an event and a dependency are connected in some way. It does not establish that your exact version is affected. Likewise, **unknown** doesn't mean safe. Check the cited evidence and the version it covers, especially before upgrading, blocking a build, or deciding that no change is needed. If nothing is reported, check what was scanned and skipped before drawing a conclusion. The [research status](../README.md#research-status) explains the limits of the evidence.
 
 ## 4. Check your own project
