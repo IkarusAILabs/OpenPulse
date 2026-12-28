@@ -4,6 +4,11 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ## Unreleased
 
+### Added
+
+- **`bun.lock` is read,** by every command that takes a lockfile, the MCP tools, the GitHub Action and repository inspection. Before, OpenPulse refused the file. Workspace, link, git, file and private-registry entries are skipped with a reason, and npm digests can be verified. The binary `bun.lockb` is still not read.
+  **Upgrade note:** `check --github-repo` now checks the packages in a repository's `bun.lock`, so `--fail-on` can fail where it passed. Coverage can go from PARTIAL to COMPLETE. As with pnpm and Yarn, the `package.json` of each workspace member still makes it PARTIAL.
+
 ## 0.27.0 "Asked and Answered" — 2026-12-28
 
 A package that OpenPulse never asked about no longer reads as evaluated, every version an advisory lists is kept, and an unconfirmed package match no longer prints as `AFFECTED`. No evidence-contract version change.

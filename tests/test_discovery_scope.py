@@ -75,12 +75,11 @@ def test_the_scope_names_ref_commit_patterns_and_counts(monkeypatch):
     assert (scope["repository"], scope["ref"], scope["commit"]) == ("owner/repo", "main", "c" * 40)
     assert "requirements.txt" in scope["file_patterns"]
     assert "requirements*.txt" in scope["file_patterns"]
-    assert "bun.lock" in scope["recognised_not_read"]
+    assert "bun.lockb" in scope["recognised_not_read"]
     assert "yarn.lock" not in scope["recognised_not_read"]
     # Any of these lockfiles beside a package.json covers it (_unsupported_reason).
-    assert "package.json (without package-lock.json, pnpm-lock.yaml or yarn.lock)" in scope[
-        "recognised_not_read"
-    ]
+    uncovered = "package.json (without package-lock.json, pnpm-lock.yaml, yarn.lock or bun.lock)"
+    assert uncovered in scope["recognised_not_read"]
     assert scope["skipped_directories"] == [
         {"directory": "node_modules", "files": 2},
         {"directory": "vendor", "files": 1},
