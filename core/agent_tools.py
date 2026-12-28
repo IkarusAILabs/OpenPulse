@@ -322,7 +322,9 @@ class Lookups:
         """Digest integrity record (T-B4), cached per session; NOT_PERFORMED never cached."""
         from core import digest_integrity
 
-        key = (ecosystem, name, version)
+        # The digests are part of the key: a hash edited during the session must
+        # not get the answer of the one it replaced.
+        key = (ecosystem, name, version, json.dumps(locked, sort_keys=True))
         hit = self._digests.get(key)
         now = time.monotonic()
         if hit is not None and now - hit[0] < self._ttl:

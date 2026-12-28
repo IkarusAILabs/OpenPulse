@@ -336,6 +336,117 @@ def test_the_gate_checks_edited_hashes_in_every_npm_and_pypi_lockfile(fmt, tmp_p
     assert _gate(good, "--policy", policy).exit_code == 0
 
 
+def _hash_removed_policy(tmp_path, **extra):
+    return _policy(tmp_path, {"version": 1, "blocklist": ["PyPI:evil-pkg"], **extra})
+
+
+@pytest.mark.parametrize("fmt", sorted(DIGEST_LOCKS))
+@pytest.mark.parametrize("bump", [False, True], ids=["same-version", "version-bumped"])
+def test_a_removed_hash_fails_the_gate(fmt, bump, tmp_path, monkeypatch):
+    """No digest left to compare is not a pass when the base lockfile had one."""
+    monkeypatch.setattr("core.digest_integrity.default_fetch", _registry)
+    name, lock = DIGEST_LOCKS[fmt]
+    good = _write(tmp_path / "base" / name, lock(SHA_GOOD, SRI_GOOD))
+    text = lock("not-a-digest", "sha512-!")
+    if bump:
+        text = text.replace("4.17.21", "4.17.22").replace("4.2", "4.3")
+    head = _write(tmp_path / name, text)
+
+    result = _gate(head, "--base", good, "--policy", _hash_removed_policy(tmp_path))
+    assert result.exit_code == 1, result.output
+    assert "PROHIBITED unchecked digest_mismatch" in result.output
+    assert "INSUFFICIENT_EVIDENCE" in result.output
+    relaxed = _hash_removed_policy(tmp_path, unchecked="pass")
+    passed = _gate(head, "--base", good, "--policy", relaxed)
+    assert passed.exit_code == 0 and "INSUFFICIENT_EVIDENCE" in passed.output
+
+
+def _npm_copies(first, second, second_version="4.17.21"):
+    return json.dumps(
+        {
+            "lockfileVersion": 3,
+            "packages": {
+                "node_modules/a/node_modules/lodash": {"version": "4.17.21", **first},
+                "node_modules/lodash": {"version": second_version, **second},
+            },
+        }
+    )
+
+
+@pytest.mark.parametrize("evil", [{"integrity": SRI_EVIL}, {}], ids=["edited", "removed"])
+@pytest.mark.parametrize("position", [0, 1])
+def test_every_copy_of_an_npm_package_is_checked(evil, position, tmp_path, monkeypatch):
+    """The last copy's hash stood for all of them, so an edited first one passed."""
+    monkeypatch.setattr("core.digest_integrity.default_fetch", _registry)
+    ok = {"integrity": SRI_GOOD}
+    copies = [ok, ok]
+    copies[position] = evil
+    good = _write(tmp_path / "base/package-lock.json", _npm_copies(ok, ok))
+    head = _write(tmp_path / "package-lock.json", _npm_copies(*copies))
+    policy = _hash_removed_policy(tmp_path)
+    assert _gate(head, "--base", good, "--policy", policy).exit_code == 1
+
+
+def test_an_npm_v1_lockfile_has_its_hashes_checked(tmp_path, monkeypatch):
+    monkeypatch.setattr("core.digest_integrity.default_fetch", _registry)
+
+    def lock(sri):
+        nested = {"lodash": {"version": "4.17.21", "integrity": sri}}
+        return json.dumps(
+            {
+                "lockfileVersion": 1,
+                "dependencies": {"a": {"version": "1.0", "dependencies": nested}},
+            }
+        )
+
+    good = _write(tmp_path / "base/package-lock.json", lock(SRI_GOOD))
+    head = _write(tmp_path / "package-lock.json", lock(SRI_EVIL))
+    policy = _hash_removed_policy(tmp_path)
+    assert _gate(head, "--base", good, "--policy", policy).exit_code == 1
+    assert _gate(good, "--base", good, "--policy", policy).exit_code == 0
+
+
+@pytest.mark.parametrize(
+    ("base", "head"),
+    [
+        (({}, {}), ({}, {})),
+        (
+            ({"integrity": SRI_GOOD}, {"integrity": SRI_GOOD}),
+            ({"integrity": SRI_GOOD}, {"inBundle": True}, "3.0.0"),
+        ),
+        (
+            ({"integrity": SRI_GOOD}, {"inBundle": True}),
+            ({"integrity": SRI_GOOD}, {"inBundle": True}),
+        ),
+    ],
+    ids=["never-hashed", "bundled-copy-of-another-version", "bundled-copy"],
+)
+def test_a_package_that_never_had_a_hash_does_not_fail(base, head, tmp_path, monkeypatch):
+    monkeypatch.setattr("core.digest_integrity.default_fetch", _registry)
+    good = _write(tmp_path / "base/package-lock.json", _npm_copies(*base))
+    new = _write(tmp_path / "package-lock.json", _npm_copies(*head))
+    result = _gate(new, "--base", good, "--policy", _hash_removed_policy(tmp_path))
+    assert result.exit_code == 0, result.output
+
+
+def test_limit_a_new_package_without_a_hash_is_not_reported(tmp_path, monkeypatch):
+    """The base says nothing about a package it does not have."""
+    monkeypatch.setattr("core.digest_integrity.default_fetch", _registry)
+    good = _write(tmp_path / "base/poetry.lock", _poetry(("django", "4.2", SHA_GOOD)))
+    head = _write(
+        tmp_path / "poetry.lock", _poetry(("django", "4.2", SHA_GOOD), ("new", "1.0", "none"))
+    )
+    policy = _hash_removed_policy(tmp_path)
+    assert _gate(head, "--base", good, "--policy", policy).exit_code == 0
+
+
+def test_a_hash_edited_during_a_session_is_compared_again():
+    lookups = Lookups(fetch_json=_registry)
+    good = lookups.digest_integrity("PyPI", "django", "4.2", {"sha256": [SHA_GOOD]})
+    evil = lookups.digest_integrity("PyPI", "django", "4.2", {"sha256": [SHA_EVIL]})
+    assert (good["status"], evil["status"]) == ("VERIFIED_RELATIONSHIP", "VERIFIED_FAILURE")
+
+
 @pytest.mark.parametrize("fmt", sorted(DIGEST_LOCKS))
 def test_the_file_check_for_agents_covers_the_same_digests(fmt, tmp_path, monkeypatch):
     from core.agent_tools import _digest_integrity, _read_dependency_file

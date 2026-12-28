@@ -718,12 +718,14 @@ def _policy_violations(
         blocks = _attest_trust(deps, private_names, base_keys)
     digests: dict[Any, Any] = {}
     locked: dict[Any, Any] = {}
+    removed: set[Any] = set()
     if loaded.needs_digests and lockfile:
         from core.lockfile_reader import lockfile_digests
 
         locked = lockfile_digests(lockfile)
         if base_lockfile:
             before = lockfile_digests(base_lockfile)
+            removed = _digest_removed(deps, before, locked, base_keys)
             locked = {
                 key: value
                 for key, value in locked.items()
@@ -791,13 +793,19 @@ def _policy_violations(
             unchecked += [
                 dict(v, index=index) for v in _policy.unchecked(loaded, dep, records, private)
             ]
-        if key in locked and (key not in digests or digests[key].get("status") == "NOT_PERFORMED"):
+        if key in removed or (
+            key in locked and (key not in digests or digests[key].get("status") == "NOT_PERFORMED")
+        ):
             for rule in loaded.rules:
                 if _policy.CONDITIONS[rule.condition][0] == "digest_integrity" and (
                     not rule.packages or _policy._matches(rule.packages, dep)
                 ):
-                    statement = (digests.get(key) or {}).get("statement") or (
-                        "the lookup budget was spent before this digest was checked"
+                    statement = (
+                        "the base lockfile pins a digest for this package and this one does "
+                        "not, so the locked artifact cannot be checked"
+                        if key in removed
+                        else (digests.get(key) or {}).get("statement")
+                        or "the lookup budget was spent before this digest was checked"
                     )
                     unchecked.append(
                         dict(
@@ -814,9 +822,9 @@ def _policy_violations(
         violations += unchecked
     elif unchecked:
         _echo(
-            f"policy: {len(unchecked)} prohibited check(s) did not run (a source was down "
-            "or the lookup budget was spent); not a violation here, `openpulse gate` fails "
-            "on them",
+            f"policy: {len(unchecked)} prohibited check(s) did not run (a source was down, "
+            "the lookup budget was spent or a locked digest was removed); not a violation here, "
+            "`openpulse gate` fails on them",
             err=True,
         )
     return violations
@@ -828,6 +836,41 @@ def _skipped_label(message, fallback):
     if text.startswith("`") and "`" in text[1:]:
         return text[1 : text.index("`", 1)]
     return str(fallback)
+
+
+def _digest_removed(deps, before, now, base_keys):
+    """Keys of ``deps`` whose digest the base lockfile had and this one has not.
+
+    Either the same name and version is no longer fully hashed, or the version
+    changed and only the new one lacks a digest. A package that never had one
+    (a bundled npm package, a Yarn Berry lock) is not here, and neither is a
+    new package without one: the base says nothing about it.
+    """
+    from core import agent_tools, digest_integrity
+
+    def names(key):
+        eco, package, version = key
+        dep = {"kind": "package", "ecosystem": eco, "package": package, "version": version}
+        return agent_tools._dependency_key(dep)
+
+    def hashed(locks):
+        # An empty value marks one copy of the package without a digest.
+        return {
+            names(key)
+            for key, value in locks.items()
+            if digest_integrity.usable_digests(key[0], value)
+            and "" not in value.get("integrity", [])
+        }
+
+    was, is_now = hashed(before), hashed(now)
+    present = {agent_tools._dependency_key(d) for d in deps}
+    replaced = {key[:2] for key in was if key not in present}
+    return {
+        (str(d.get("ecosystem")), str(d.get("package")), str(d.get("version")))
+        for d in deps
+        if (key := agent_tools._dependency_key(d)) not in is_now
+        and (key in was or (key not in (base_keys or ()) and key[:2] in replaced))
+    }
 
 
 def _digest_set(locked):
