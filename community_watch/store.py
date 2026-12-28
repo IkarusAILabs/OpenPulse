@@ -12,7 +12,9 @@ Re-running is idempotent: a fingerprint seen again keeps its
 repository is re-assessed with COMPLETE coverage and a finding it had is
 gone from the current dependency state, the entry becomes
 ``already_fixed``. With PARTIAL coverage nothing is concluded, because the
-file that held it may simply not have been read.
+file that held it may simply not have been read. Nor is anything concluded
+about a security finding whose package OSV was not asked about, or failed to
+answer for, in that run.
 
 Only derived data is stored (inventory facts, verdicts, citations and
 sanitised search hits), never raw file contents from a target repository.
@@ -40,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 from core.bounded_io import loads_json, read_text
+from core.detections import ledger
 from core.filelock import exclusive_lock
 from core.jcs import canonicalize
 
@@ -174,7 +177,12 @@ def record_run(root: Path, run: dict[str, Any]) -> dict[str, Any]:
         rechecked = repo.get("status") == "assessed" and repo.get("coverage") == "COMPLETE"
         if not rechecked:
             continue
+        # No advisory answer this time: a security finding that is gone was
+        # not looked for, so nothing is concluded about it.
+        unanswered = {name for _eco, name in (repo.get("discovery") or {}).get("not_queried") or []}
         for key, entry in entries.items():
+            if entry["fact_kind"] == ledger.SECURITY and entry["package"] in unanswered:
+                continue
             same_repo = str(entry["repository"]).lower() == str(repo["repository"]).lower()
             if same_repo and entry.get("state") == "detected" and key not in current:
                 entry.update(state="already_fixed", fixed_seen=stamp, fixed_run=run["run_id"])

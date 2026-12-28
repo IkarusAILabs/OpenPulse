@@ -30,6 +30,7 @@ from community_watch import existing as existing_check
 from community_watch import records
 from community_watch.candidates import Candidate
 from community_watch.github import GitHubReadError, ReadOnlyGitHub
+from core.advisory_queries import QUERIED
 from core.risk.check import check_watchlist
 from core.schema.models import OSSEvent
 from core.version import openpulse_version
@@ -135,6 +136,11 @@ def assess_repository(
             "advisories": found.advisories,
             "unmapped": len(found.unmapped),
             "not_probed": len(found.skipped_targets),
+            # Packages without an advisory answer: the store must not read a
+            # security finding that is gone for one of these as fixed.
+            "not_queried": [
+                list(records.dependency_key(q)) for q in found.queries if q["status"] != QUERIED
+            ],
             "errors": [f"{t.kind} {t.name}: {redact(m)}" for t, m in found.errors],
         }
 

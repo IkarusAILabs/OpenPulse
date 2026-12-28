@@ -68,6 +68,8 @@ openpulse check --lockfile poetry.lock --ledger '' "${args[@]}"
 
 Replace `poetry.lock` with your own lockfile, such as `package-lock.json`. `discover` needs internet access: it sends package names to the OSV advisory database and looks up the GitHub repositories and Docker images your dependencies name. Don't add `--replay` here; it is only for recorded examples. You can delete `openpulse-evidence` afterwards.
 
+`discover` asks about at most 500 packages. If your lockfile has more, it prints the `--max-packages` value that covers them all. A package it did not ask about reads `UNKNOWN — not queried`, with the reason, never `evaluated`, and `check --strict` and `--fail-on` then exit 1.
+
 `discover` finds security advisories and changes to those repositories and images. It does **not** look up end-of-support dates, so this check won't tell you that a release line like Django 4.2 has ended unless you also pass an event for it. For that, use the `check_dependency_file` tool in the [MCP server](MCP.md), which looks up lifecycle dates for the projects OpenPulse knows.
 
 ## 5. Choose your next step

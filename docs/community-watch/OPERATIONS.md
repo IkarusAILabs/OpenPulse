@@ -55,7 +55,7 @@ Search is paced to one request every 2.1 seconds (GitHub's 30 a minute). When Gi
 - The store holds derived data only: inventory facts, verdict fields, citations and sanitised search hits. No file content from a target repository is kept.
 - Writes are atomic under an exclusive lock; a second `assess` on the same store waits up to 5 seconds, then stops with "lock busy".
 - Each run file carries `content_sha256`, SHA-256 over the RFC 8785 (JCS) canonical form of the run without that field, and `findings.json` keeps the same hash under `runs` (THREAT_MODEL T11). `review` recomputes it and refuses a run whose content, recorded hash or index entry disagree; the report states the result. Reformatting the JSON does not change the hash. This catches corruption and an edited run file, not someone who can rewrite both the run and the index: the hash is not keyed. Runs stored before hashes were recorded load as "no content hash".
-- State: `detected` while a finding is present; `already_fixed` when a later run re-reads the repository with COMPLETE coverage and the finding is gone from the current dependency state. PARTIAL coverage never concludes a fix.
+- State: `detected` while a finding is present; `already_fixed` when a later run re-reads the repository with COMPLETE coverage and the finding is gone from the current dependency state. PARTIAL coverage never concludes a fix, and neither does a run in which OSV was not asked about the package, or did not answer: a security finding then stays `detected`.
 - Retention: delete runs you no longer need. Nothing reads runs older than the one being reviewed except the index.
 
 ## Review procedure (the Phase 1 exit measure)

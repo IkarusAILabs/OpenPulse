@@ -38,7 +38,10 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from core.advisory_queries import QueryCoverage
 
 SARIF_VERSION = "2.1.0"
 SARIF_SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -372,6 +375,7 @@ def build_sarif(
     coverage: dict[str, Any] | None = None,
     trust_violations: list[dict[str, Any]] | None = None,
     policy_outcome: dict[str, Any] | None = None,
+    advisory_coverage: QueryCoverage | None = None,
 ) -> dict[str, Any]:
     """(contract, artifact uri) pairs -> one SARIF 2.1.0 log (single run).
 
@@ -386,6 +390,9 @@ def build_sarif(
     (``{"status", "reasons"}``); PARTIAL and FAILED are surfaced as a
     warning notification so a partial scan can never read as clean.
     NOT_APPLICABLE (no repository in the run) has nothing to warn about.
+
+    ``advisory_coverage`` warns the same way about packages whose advisories
+    were not evaluated; nothing is added when every package was answered for.
     """
     pairs = list(entries)
     results, omitted = _results(pairs)
@@ -413,6 +420,13 @@ def build_sarif(
                 },
             }
         )
+    advisory_properties: dict[str, Any] = {}
+    if advisory_coverage is not None and (note := advisory_coverage.note()):
+        notifications.append({"level": "warning", "message": {"text": note.removeprefix("⚠️ ")}})
+        advisory_properties = {
+            "advisory_query_coverage": advisory_coverage.status,
+            "advisory_not_evaluated": len(advisory_coverage.missing),
+        }
     invocation: dict[str, Any] = {"executionSuccessful": True}
     if notifications:
         invocation["toolExecutionNotifications"] = notifications
@@ -440,6 +454,7 @@ def build_sarif(
                     "trust_policy_violations": len(trust_violations or []),
                     "policy_outcome": (policy_outcome or {}).get("outcome"),
                     "policy_not_established": len(insufficient),
+                    **advisory_properties,
                 },
             }
         ],

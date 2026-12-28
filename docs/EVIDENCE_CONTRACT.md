@@ -273,7 +273,9 @@ goes to stderr, so stdout is always exactly the documents. `--event`
 is repeatable, and all five dependency sources (`--watchlist`,
 `--sbom`, `--spdx`, `--images`, `--lockfile`) compose with each other
 exactly as in `openpulse check`. `--raw-bundle-dir` enables the
-security-correlation stream the same way check does. `--trust` also
+security-correlation stream the same way check does; a package the folder
+has no advisory answer for is named on stderr and in SARIF, and fails
+`--fail-on`, but the contract itself does not record it. `--trust` also
 checks each PyPI and npm dependency once per run (live lookups, at most
 4 per dependency and 2000 per run) and records the result in every
 contract's `trust_assurance`; `--private-names` names the private-name

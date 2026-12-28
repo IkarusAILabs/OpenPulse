@@ -653,6 +653,24 @@ def test_rerun_is_idempotent(tmp_path):
     assert store.run_ids(root) == [first["run_id"], second["run_id"]]
 
 
+@pytest.mark.parametrize("status", ["failed", "over_limit"])
+def test_a_package_osv_did_not_answer_for_is_never_concluded_fixed(tmp_path, status):
+    root = store.open_store(tmp_path / "store")
+    _store_run(root, _run(FakeEngine({REPO: ([_dep("5.0")], "COMPLETE")}), FakeGitHub(), 19))
+
+    def discover(deps, _token):
+        query = {"ecosystem": "PyPI", "package": deps[0]["package"], "status": status}
+        return DiscoveryResult(queries=[{**query, "advisories": 0, "detail": "HTTP 503"}])
+
+    engine = FakeEngine({REPO: ([_dep("5.0")], "COMPLETE")})
+    engine.discover = discover
+    later = _store_run(root, _run(engine, FakeGitHub(), 20))
+    assert later["repositories"][0]["discovery"]["not_queried"]
+    assert later["resolved_since_last_run"] == []
+    [entry] = store.load_index(root)["findings"].values()
+    assert entry["state"] == "detected"
+
+
 def test_same_second_runs_do_not_overwrite(tmp_path):
     root = store.open_store(tmp_path / "store")
     engine = FakeEngine({REPO: ([_dep("5.0")], "COMPLETE")})
