@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/IkarusAILabs/OpenPulse/security/advisories/new
+    about: Private report. This includes inputs that make OpenPulse confidently wrong.

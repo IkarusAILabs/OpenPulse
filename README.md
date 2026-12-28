@@ -423,6 +423,8 @@ Deliberately *not* on the roadmap: becoming an EOL database, a generic SCA or a 
 
 ## Contributing
 
+Start with [CONTRIBUTING.md](CONTRIBUTING.md): setup, what reviewers look for, and how to sign off your commits. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 Evidence-first means contributions are easy to review:
 
 1. **Add a collector:** subclass `collectors/base.py`, add pure `parse_*` functions and offline fixture tests. Network failures must return `error` dicts, never raise.
