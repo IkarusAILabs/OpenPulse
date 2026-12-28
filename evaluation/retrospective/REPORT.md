@@ -311,3 +311,14 @@ The package consists of:
 - the CI workflow `.github/workflows/retrospective.yml`.
 
 To re-run it, use the same workflow, or the command in DESIGN §7 on a checkout of the tag with the study data copied in.
+
+## Erratum, 2026-12-28
+
+The text above is left as published. This note corrects one number in it.
+
+**S2, Holm-adjusted p: read 0.0005, not 0.0004.** This applies to finding 1 in §0, the table of registered tests in §3 and the after-fixes table in §7a.
+
+- **Cause.** The analysis rounded each p-value to four decimals before the Holm adjustment. The bootstrap p of S2 is 1/4001 = 0.00024994. Rounded first, it gives 2 × 0.0002 = 0.0004; unrounded, 2 × 0.00024994 = 0.0005. Found by the audit of 2026-10-31 (`research/RESEARCH_READINESS_AUDIT.md`, F-04) and fixed in `evaluation/registration.py` in #365.
+- **Check.** Both values were recomputed on 2026-12-28 from the pairs stored in the two committed results files, with the registered seed and 4,000 resamples. The freeze-tag run and the after-fixes run give the same two values.
+- **Conclusion unchanged.** S2 still rejects its null hypothesis at 0.05. The difference (0.370), the unadjusted p as printed (0.0002) and the other secondary test, S1 (Holm p 0.1965 at the freeze tag and 0.9275 after fixes, both ways), do not change.
+- **Not changed.** The results files keep `p_holm: 0.0004`, because their SHA-256 values are recorded in `DESIGN.md`.

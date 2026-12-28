@@ -33,6 +33,8 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 ### Research
 
 - **The registered evaluation keeps the Spark event it was run on,** byte-identical, in `evaluation/frozen_events/`. No published result changes.
+- **The defect re-injection campaign runs again.** Since v0.22.0 `python conformance/mutation.py` stopped at once with "the unmutated baseline already fails", because it counted the 72 documented label differences as failures. It now requires exactly the differences recorded in `conformance/results/matrix.json`, and only of that kind. The result is unchanged: 23 of 23 caught. `--only ID` runs single mutants, and the test suite now runs the baseline and one mutant.
+- **Two records corrected.** The retrospective report has an erratum: the Holm-adjusted p of S2 is 0.0005, not 0.0004, and the conclusion does not change. The publication roadmap now says that fifteen releases, not thirteen, lacked the D16 fix.
 
 ## 0.26.0 "Version Ranges Decide" — 2026-12-28
 
