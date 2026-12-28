@@ -37,7 +37,8 @@ def parse_vulns(package: str, ecosystem: str, payload: dict[str, Any]) -> list[d
                     "ecosystem": pkg.get("ecosystem", ecosystem),
                     "ranges": ranges,
                     "fixed": fixed,
-                    "versions": (a.get("versions", []) or [])[:50],
+                    # All of them: a version left out here could be cleared.
+                    "versions": a.get("versions", []) or [],
                 }
             )
         cve_id = next(
