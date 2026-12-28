@@ -52,7 +52,7 @@ What makes the evidence usable:
 **For AI coding agents.** `openpulse mcp` is an [MCP](https://modelcontextprotocol.io) server, so Claude Code, Cursor, Copilot and other clients can ask before they change a dependency:
 
 ```bash
-pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.26.0"
+pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.27.0"
 claude mcp add openpulse -- openpulse mcp      # Claude Code
 ```
 
@@ -94,7 +94,7 @@ permissions:
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with: {persist-credentials: false}
-  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.26.0
+  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.27.0
     with:
       manifest: requirements.txt
       fail-on: action        # fail only on ACTION/CRITICAL upstream findings
@@ -206,6 +206,14 @@ The full list, including what an attacker with write access to local history can
 - **Quality:** more than 2,100 offline tests (count reported by CI), `ruff` clean, CI on Linux and Windows with CodeQL, pip-audit, a lock-drift check, a deterministic SBOM and a secret tripwire. Every install is hash-checked against complete locks.
 
 ## What's new
+
+**v0.27.0 "Asked and Answered":** a package that was never asked about no longer reads as evaluated.
+
+- **Gates can fail where they passed:** `check --strict`, `check --fail-on` and `attest --fail-on` exit 1 when `discover` got no answer for a package OSV covers. Run `discover` again; it prints the `--max-packages` value that covers every package.
+- **Every listed version counts:** only the first 50 versions of an advisory entry were kept, so a later one could read as not affected. Bundles written by 0.26.0 or earlier are already cut; run `discover` again.
+- **Clearer text:** when no advisory could be matched to the pinned version, `check` prints `PACKAGE MATCH, version not confirmed` instead of `AFFECTED`. The verdict and exit code are the same.
+- **More is read:** `pnpm-lock.yaml` files with two documents, and packages such as npm `mongodb` that share a name with a catalogued project.
+- **Removed:** a bundled sample event that wrongly said `leftpad` was removed from PyPI.
 
 **v0.26.0 "Version Ranges Decide":** fewer dependencies reported as affected by advisories that were already fixed.
 

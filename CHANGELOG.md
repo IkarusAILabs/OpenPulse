@@ -4,6 +4,10 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ## Unreleased
 
+## 0.27.0 "Asked and Answered" — 2026-12-28
+
+A package that OpenPulse never asked about no longer reads as evaluated, every version an advisory lists is kept, and an unconfirmed package match no longer prints as `AFFECTED`. No evidence-contract version change.
+
 ### Upgrade notes
 
 - **`check --strict`, `check --fail-on` and `attest --fail-on` can now fail where they passed.** With `--raw-bundle-dir`, they exit 1 when `discover` did not get an answer for a package OSV covers: it was over `--max-packages` (default 500), its query failed, it was added to the inventory after `discover` ran, or its bundle file is gone. Run `discover` again; it prints the `--max-packages` value that covers every package. Each package is one request to OSV.
@@ -23,7 +27,6 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 - **The `discover` message for skipped packages names `--max-packages`,** not `--max-targets`.
 - **`attest` reads the bundles of catalogued packages.** It looked for PyPI `redis` under `redis.json`, where `discover` writes `redis-py.json`, so advisories `check` reported were missing.
 - **Community Watch no longer marks a security finding `already_fixed`** when OSV was not asked about the package in that run, or did not answer.
-
 - **`pnpm-lock.yaml` files with two documents are read.** A project that pins pnpm itself has pnpm's own packages in a first document and its dependencies in a second; the file was refused as invalid YAML. Both are read. If either has an unsupported version, the whole file is still refused.
 - **An invented event is no longer installed.** `openpulse_data/fixtures/pypi-package-removal` said that `leftpad` was removed from PyPI. The package is still there: the event was sample data and did not say so. No command, default or test used it, and it is deleted.
 - **Every version an OSV advisory lists is kept.** The collector kept only the first 50 of each entry, so a later listed version that no range covers could be reported as not affected. `check` can now report such a version as affected. Bundles written by 0.26.0 or earlier are already cut; run `discover` again.
