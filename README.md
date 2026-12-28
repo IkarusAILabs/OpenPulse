@@ -15,9 +15,10 @@ OpenPulse is the **Software Ecosystem Evidence Plane** of the [Ikarus AI Labs re
 OpenPulse is **academic research software**. It is developed by [Ikarus AI Labs](https://ikaruslabs.net), a non-profit research initiative based in Cambridge, UK. It is one of three research instruments in the programme [Evidence-Based Assurance for AI-Mediated Software Change](https://ikaruslabs.net/research), alongside [SafeAI](https://github.com/IkarusAILabs/SafeAI) and HaltAI ([project page](https://ikaruslabs.net/openpulse)).
 
 - **What it is.** A working implementation built to study one question: what evidence should exist before a dependency is reported as affected, as not affected, or as trustworthy enough to add? The technical report [TR-2026-01](papers/tr-2026-01/OpenPulse-TR-2026-01.pdf) describes its decision model and an audit of release v0.8.0.
-- **What it is not.** It is not a commercial product or a certified security control.
+- **What it is not.** The current releases are not a commercial product, and OpenPulse is not a certified security control.
   - Evidence and coverage remain bounded. The report and [Known limits](#known-limits) list them.
-  - Nothing beyond the Apache-2.0 licence is offered: no warranty and no service level.
+  - Nothing beyond the Apache-2.0 licence is offered today: no warranty and no service level.
+  - Ikarus AI Labs plans separate commercial releases later. Published releases keep their Apache-2.0 licence.
   - Review a verdict before acting on it. *Related* does not mean affected, *unknown* does not mean not affected, and no finding does not mean safe.
 - **How to read its claims.** The programme separates what is *established* (backed by published or reproducible evidence) from what is *observed* in the current implementation and what is still a *hypothesis*. The report's retrospective study is exploratory. Its prospective, independently labelled evaluation has not yet been run.
 - **Collaboration.** We welcome independent replication, annotation and evaluation. The evaluation protocol is open ([`evaluation/REGISTRATION.md`](evaluation/REGISTRATION.md)). Contact us through [ikaruslabs.net](https://ikaruslabs.net).

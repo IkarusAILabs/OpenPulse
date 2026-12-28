@@ -9,7 +9,7 @@ AI coding agents add, upgrade and pin dependencies faster than anyone reviews th
 
 Every answer is evidence, not a decision. It names its sources, lists what it could not establish, and never presents UNKNOWN as safe. The agent and its human decide what to do.
 
-> **Research software.** OpenPulse is an academic research instrument from [Ikarus AI Labs](https://ikaruslabs.net), not a commercial product or a security control. Agent behaviour with these tools has not been evaluated. See [Research status](../README.md#research-status).
+> **Research software.** OpenPulse is an academic research instrument from [Ikarus AI Labs](https://ikaruslabs.net), not a security control. The current releases are not a commercial product. Agent behaviour with these tools has not been evaluated. See [Research status](../README.md#research-status).
 
 ## Install
 
