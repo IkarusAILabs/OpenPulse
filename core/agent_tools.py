@@ -1278,6 +1278,8 @@ def check_dependency_file(
     checks, ``trust`` is None. ``private_names`` as in
     :func:`dependency_status`.
     """
+    from core.lockfile_reader import DIGEST_FORMATS
+
     evaluation = Evaluation(
         mode, as_of=as_of, max_evidence_age_days=max_evidence_age_days, today=today
     )
@@ -1334,7 +1336,7 @@ def check_dependency_file(
     flagged = [r for r in results if r["verdict"]["affected"] or r["causes"]]
     integrity = (
         _digest_integrity(path, deps, lookups if live else None)
-        if kind in ("npm", "poetry")
+        if kind in DIGEST_FORMATS
         else None
     )
     return {

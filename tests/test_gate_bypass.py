@@ -10,6 +10,8 @@ silently. The routes and their status are listed in docs/TRUST_POLICY.md,
 
 from __future__ import annotations
 
+import base64
+import json
 import re
 import shutil
 import subprocess
@@ -21,6 +23,7 @@ from click.testing import CliRunner
 
 from cli.main import cli
 from core.agent_tools import Lookups, dependency_status
+from core.lockfile_reader import DIGEST_FORMATS
 
 ROOT = Path(__file__).resolve().parents[1]
 EVENT = str(ROOT / "data/fixtures/django-eol/event.json")
@@ -242,6 +245,130 @@ def test_the_gate_checks_a_hash_edited_in_place_whatever_the_policy_says(tmp_pat
     assert result.exit_code == 1, result.output
     assert "PROHIBITED digest_mismatch: PyPI:django==4.2" in result.output
     assert "digest_mismatch is implied by the gate" in result.output
+
+
+SRI_GOOD = "sha512-" + base64.b64encode(b"a" * 64).decode()
+SRI_EVIL = "sha512-" + base64.b64encode(b"e" * 64).decode()
+
+
+def _uv(sha, _sri):
+    return (
+        'version = 1\nrequires-python = ">=3.10"\n\n[[package]]\nname = "django"\n'
+        'version = "4.2"\nsource = { registry = "https://pypi.org/simple" }\n'
+        f'wheels = [{{ url = "https://files.example/d.whl", hash = "sha256:{sha}" }}]\n'
+    )
+
+
+def _pipfile(sha, _sri):
+    source = {"name": "pypi", "url": "https://pypi.org/simple", "verify_ssl": True}
+    return json.dumps(
+        {
+            "_meta": {"hash": {"sha256": "x"}, "pipfile-spec": 6, "sources": [source]},
+            "default": {"django": {"hashes": [f"sha256:{sha}"], "version": "==4.2"}},
+            "develop": {},
+        }
+    )
+
+
+def _npm(_sha, sri):
+    entry = {"version": "4.17.21", "integrity": sri}
+    return json.dumps({"lockfileVersion": 3, "packages": {"node_modules/lodash": entry}})
+
+
+def _pnpm(_sha, sri):
+    return (
+        "lockfileVersion: '9.0'\nimporters:\n  .: {}\npackages:\n"
+        f"  lodash@4.17.21:\n    resolution: {{integrity: {sri}}}\n"
+    )
+
+
+def _yarn(_sha, sri):
+    return (
+        "# yarn lockfile v1\n\n\nlodash@^4.17.21:\n"
+        '  version "4.17.21"\n'
+        '  resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.17.21.tgz#abc"\n'
+        f"  integrity {sri}\n"
+    )
+
+
+def _bun(_sha, sri):
+    return json.dumps(
+        {
+            "lockfileVersion": 1,
+            "workspaces": {"": {"name": "root"}},
+            "packages": {"lodash": ["lodash@4.17.21", "", {}, sri]},
+        }
+    )
+
+
+#: format -> (file name, lockfile text for a sha256 and an SRI digest)
+DIGEST_LOCKS = {
+    "npm": ("package-lock.json", _npm),
+    "poetry": ("poetry.lock", lambda sha, _sri: _poetry(("django", "4.2", sha))),
+    "uv": ("uv.lock", _uv),
+    "pipfile": ("Pipfile.lock", _pipfile),
+    "pnpm": ("pnpm-lock.yaml", _pnpm),
+    "yarn": ("yarn.lock", _yarn),
+    "bun": ("bun.lock", _bun),
+}
+
+
+def _registry(url):
+    if "pypi.org" in url:
+        return 200, {"urls": [{"filename": "d.whl", "digests": {"sha256": SHA_GOOD}}]}
+    return 200, {"dist": {"integrity": SRI_GOOD}}
+
+
+@pytest.mark.parametrize("fmt", sorted(DIGEST_LOCKS))
+def test_the_gate_checks_edited_hashes_in_every_npm_and_pypi_lockfile(fmt, tmp_path, monkeypatch):
+    """Only package-lock.json and poetry.lock had their digests checked: a hash
+    edited in a uv, Pipfile, pnpm, Yarn or Bun lockfile passed the gate."""
+    monkeypatch.setattr("core.digest_integrity.default_fetch", _registry)
+    name, lock = DIGEST_LOCKS[fmt]
+    good = _write(tmp_path / "base" / name, lock(SHA_GOOD, SRI_GOOD))
+    evil = _write(tmp_path / name, lock(SHA_EVIL, SRI_EVIL))
+    policy = _policy(tmp_path, {"version": 1, "blocklist": ["PyPI:evil-pkg"]})
+
+    edited = _gate(evil, "--base", good, "--policy", policy)
+    assert edited.exit_code == 1, edited.output
+    assert "PROHIBITED digest_mismatch" in edited.output
+    assert _gate(evil, "--policy", policy).exit_code == 1  # without a base too
+    assert _gate(good, "--policy", policy).exit_code == 0
+
+
+@pytest.mark.parametrize("fmt", sorted(DIGEST_LOCKS))
+def test_the_file_check_for_agents_covers_the_same_digests(fmt, tmp_path, monkeypatch):
+    from core.agent_tools import _digest_integrity, _read_dependency_file
+
+    monkeypatch.setattr("core.digest_integrity.default_fetch", _registry)
+    name, lock = DIGEST_LOCKS[fmt]
+    evil = _write(tmp_path / name, lock(SHA_EVIL, SRI_EVIL))
+    deps, _, kind = _read_dependency_file(evil)
+    assert kind == fmt and kind in DIGEST_FORMATS
+    assert _digest_integrity(evil, deps, Lookups())["VERIFIED_FAILURE"] == 1
+
+
+def test_every_lockfile_format_states_whether_its_digests_are_checked():
+    """A new reader must be sorted here, or the gate would skip its digests."""
+    source = (ROOT / "core/lockfile_reader.py").read_text(encoding="utf-8")
+    body = source.split("def read_lockfile(")[1].split("\ndef ")[0]
+    formats = set(re.findall(r'return .*"([a-z]+)"\)?$', body, re.MULTILINE))
+    not_checked = {"cargo", "composer", "nuget"}  # no registry digest check (#387)
+    assert formats == DIGEST_FORMATS | not_checked
+    assert set(DIGEST_LOCKS) == DIGEST_FORMATS
+
+
+@pytest.mark.parametrize("created_by", ['created-by = "pip"\n', ""])
+def test_a_pylock_is_refused_not_read_as_an_empty_poetry_lock(created_by, tmp_path):
+    """PEP 751's `lock-version` was taken for Poetry's: no packages, so a pass."""
+    lock = _write(
+        tmp_path / "pylock.toml",
+        f'lock-version = "1.0"\n{created_by}\n[[packages]]\nname = "evil-pkg"\nversion = "1.0"\n',
+    )
+    policy = _policy(tmp_path, {"version": 1, "blocklist": ["PyPI:evil-pkg"]})
+    result = _gate(lock, "--policy", policy)
+    assert result.exit_code == 2, result.output
+    assert "pylock.toml (PEP 751) is not supported yet" in result.output
 
 
 def test_the_gate_fails_closed_when_an_implied_digest_check_cannot_run(tmp_path, monkeypatch):

@@ -149,6 +149,17 @@ def _has_poetry_lock_version(doc: dict[str, Any]) -> bool:
     return "lock-version" in doc or (isinstance(metadata, dict) and "lock-version" in metadata)
 
 
+def is_pylock_doc(doc: dict[str, Any]) -> bool:
+    """True for a pylock.toml (PEP 751).
+
+    Its root ``lock-version`` is also Poetry's old root marker, but its
+    packages are ``[[packages]]`` where Poetry writes ``[[package]]``, and it
+    requires ``created-by``. Read as Poetry it is a lock with no packages: an
+    empty result that every gate passes.
+    """
+    return "lock-version" in doc and ("packages" in doc or "created-by" in doc)
+
+
 def load_poetry_lock_doc(doc: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
     """Validate a parsed poetry.lock into pinned dep entries.
 
@@ -928,6 +939,11 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
         toml_doc = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise ValueError(f"lockfile is neither npm JSON nor valid TOML: {e}") from None
+    if is_pylock_doc(toml_doc):
+        raise ValueError(
+            "pylock.toml (PEP 751) is not supported yet: none of its packages were read; "
+            "use the lockfile or requirements file it was exported from"
+        )
     if _has_poetry_lock_version(toml_doc):
         return (*load_poetry_lock_doc(toml_doc), "poetry")
     if is_uv_lock_doc(toml_doc):
@@ -943,9 +959,15 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
 #: (ecosystem, name, version) -> {"sha256": [...]} (PyPI) or {"integrity": [...]} (npm)
 LockedDigests = dict[tuple[str, str, str], dict[str, list[str]]]
 
+#: Formats, as ``read_lockfile`` names them, whose digests ``lockfile_digests``
+#: returns. Callers that check digests ask this set, so a new npm or PyPI
+#: reader cannot be read by the gate with its digests left unchecked
+#: (tests/test_gate_bypass.py sorts every format into this set or out of it).
+DIGEST_FORMATS = frozenset({"npm", "poetry", "uv", "pipfile", "pnpm", "yarn", "bun"})
+
 
 def lockfile_digests(path: str) -> LockedDigests:
-    """The digests a poetry.lock or package-lock.json pins, per package (T-B4).
+    """The digests an npm or PyPI lockfile pins, per package (T-B4).
 
     Kept apart from ``read_lockfile`` on purpose: the dependency entries the
     verdict engine, contracts and ledger consume stay exactly as they were.

@@ -1209,6 +1209,7 @@ def gate_command(
     from core import dependency_confusion as _confusion
     from core import policy_outcome as _outcome
     from core import trust_policy as _trust_policy
+    from core.lockfile_reader import DIGEST_FORMATS
 
     if required and not verify_receipts:
         raise click.UsageError("--require-receipt-for is part of --verify-receipt")
@@ -1366,7 +1367,7 @@ def gate_command(
                 base_keys = _base_keys([base]) if base else set()
             else:
                 base_keys = None
-            lockfile = path if kind in ("npm", "poetry") else None
+            lockfile = path if kind in DIGEST_FORMATS else None
             base_lockfile = base if lockfile and base else None
             checked += len(deps)
             added += (

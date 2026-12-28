@@ -4,6 +4,13 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ## Unreleased
 
+### Security
+
+- **`openpulse gate` checks the digests of every npm and PyPI lockfile it reads.** Only `package-lock.json` and `poetry.lock` were checked. A hash edited in a `uv.lock`, `Pipfile.lock`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` passed the gate, although the documentation says every changed hash is checked. The MCP tool `check_dependency_file` left out the same digests. `check` and `attest` with `--lockfile` were not affected.
+- **A `pylock.toml` (PEP 751) is refused, no longer read as an empty Poetry lock.** Its `lock-version` was taken for Poetry's, so the file read as having no packages and passed the gate, even with a blocklisted package in it. `gate` now exits 2, and repository inspection reports the file as not inspected (PARTIAL).
+
+  **Upgrade note:** `openpulse gate` can now fail on a uv, Pipfile, pnpm, Yarn or Bun lockfile that passed before. Each changed digest is one registry request, and a registry that does not answer fails the gate unless the policy says `unchecked: pass`. If you gated one of these files with an earlier release, run the gate again without `--base-ref`.
+
 ### Added
 
 - **`bun.lock` is read,** by every command that takes a lockfile, the MCP tools, the GitHub Action and repository inspection. Before, OpenPulse refused the file. Workspace, link, git, file and private-registry entries are skipped with a reason, and npm digests can be verified. The binary `bun.lockb` is still not read.
