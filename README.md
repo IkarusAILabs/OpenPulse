@@ -188,7 +188,7 @@ How OpenPulse answers *"does it affect us?"*:
 
 - **Ecosystems.** Trust checks cover PyPI and npm. Upstream-change verdicts cover the formats listed above; Maven, Go and Cargo entries get verdicts but no trust checks.
 - **Exact pins only.** Unpinned entries (`flask>=2`) are never range-guessed: they are listed as not checked. Gate the lockfile.
-- **Curated events.** Upstream-change verdicts are as good as the events supplied: seven curated reference events ship in `data/fixtures/`, plus what `discover` and `sweep` find. The catalog covers 107 projects.
+- **Curated events.** Upstream-change verdicts are as good as the events supplied: six curated reference events ship in `data/fixtures/`, plus what `discover` and `sweep` find. The catalog covers 107 projects.
 - **Live sources.** Checks depend on OSV, the registries and the GitHub API. Without `GITHUB_TOKEN`, GitHub allows 60 requests an hour, so GitHub-backed checks may be not performed on large runs; the gate then fails unless the policy says `unchecked: pass`.
 - **Advice versus enforcement.** MCP answers are advice an agent can ignore; only a policy in a gate or CI enforces. A pre-commit hook can be skipped locally, so run the gate in CI as a required check.
 - **Distribution.** Not yet on PyPI: install from a pinned release tag. Releases are built and attested in CI (`gh attestation verify <file> --repo IkarusAILabs/OpenPulse`).

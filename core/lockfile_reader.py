@@ -719,18 +719,29 @@ def _yarn_pins(text: str) -> tuple[LockedDigests, list[str]] | None:
     return None
 
 
-def _parse_pnpm_yaml(text: str) -> dict[str, Any] | None:
+def _parse_pnpm_yaml(text: str) -> list[dict[str, Any]] | None:
+    """The documents of a pnpm lockfile, or None for another format.
+
+    A project that pins pnpm itself has two: pnpm's own packages, then the
+    project's. Both are installed. One unsupported document refuses the file,
+    so that no package is left out silently.
+    """
     if not _PNPM_MARKER.search(text):
         return None
     try:
-        doc = yaml.safe_load(text)
+        docs = [doc for doc in yaml.safe_load_all(text) if doc is not None]
     except (yaml.YAMLError, RecursionError) as error:
         raise ValueError(f"invalid pnpm lockfile YAML: {error}") from None
+    for doc in docs or [None]:
+        _check_pnpm_doc(doc)
+    return docs
+
+
+def _check_pnpm_doc(doc: Any) -> None:
     if not isinstance(doc, dict) or str(doc.get("lockfileVersion")) not in {"6.0", "9.0"}:
         raise ValueError("pnpm lockfile must declare a supported lockfileVersion (6.0 or 9.0)")
     if not any(key in doc for key in ("packages", "importers", "settings", *_PNPM_GROUPS)):
         raise ValueError("pnpm lockfile is missing its dependency or settings mappings")
-    return doc
 
 
 def _pnpm_workspace_skips(doc: dict[str, Any]) -> list[str]:
@@ -752,11 +763,19 @@ def _pnpm_workspace_skips(doc: dict[str, Any]) -> list[str]:
     return skipped
 
 
-def _pnpm_pins(doc: dict[str, Any]) -> tuple[LockedDigests, list[str]]:
+def _pnpm_pins(docs: list[dict[str, Any]]) -> tuple[LockedDigests, list[str]]:
+    pins: LockedDigests = {}
+    skipped: list[str] = []
+    for doc in docs:
+        skipped += _read_pnpm_doc(doc, pins)
+    return pins, skipped
+
+
+def _read_pnpm_doc(doc: dict[str, Any], pins: LockedDigests) -> list[str]:
+    """Add one document's packages to ``pins``; return what was skipped."""
     packages = doc.get("packages", {})
     if not isinstance(packages, dict):
         raise ValueError("pnpm lockfile `packages` must be a mapping")
-    pins: LockedDigests = {}
     skipped = _pnpm_workspace_skips(doc)
     for key, entry in packages.items():
         if not isinstance(key, str) or not isinstance(entry, dict):
@@ -784,7 +803,7 @@ def _pnpm_pins(doc: dict[str, Any]) -> tuple[LockedDigests, list[str]]:
         integrity = resolution.get("integrity")
         if isinstance(integrity, str):
             record["integrity"].extend(integrity.split())
-    return pins, skipped
+    return skipped
 
 
 def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
@@ -819,9 +838,9 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
         text = data.decode("utf-8")
     except UnicodeDecodeError as e:
         raise ValueError(f"lockfile is not UTF-8 text: {e}") from None
-    pnpm_doc = _parse_pnpm_yaml(text)
-    if pnpm_doc is not None:
-        pins, skipped = _pnpm_pins(pnpm_doc)
+    pnpm_docs = _parse_pnpm_yaml(text)
+    if pnpm_docs is not None:
+        pins, skipped = _pnpm_pins(pnpm_docs)
         deps = [_pinned_dep(package, ecosystem, version) for ecosystem, package, version in pins]
         return deps, skipped, "pnpm"
     yarn_result = _yarn_pins(text)
@@ -887,9 +906,9 @@ def lockfile_digests(path: str) -> LockedDigests:
         }
     try:
         lock_text = data.decode("utf-8")
-        pnpm_doc = _parse_pnpm_yaml(lock_text)
-        if pnpm_doc is not None:
-            pins, _ = _pnpm_pins(pnpm_doc)
+        pnpm_docs = _parse_pnpm_yaml(lock_text)
+        if pnpm_docs is not None:
+            pins, _ = _pnpm_pins(pnpm_docs)
             return {
                 key: {"integrity": sorted(set(value["integrity"]))}
                 for key, value in pins.items()

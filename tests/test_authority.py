@@ -6,6 +6,7 @@ CONFIRMED.
 """
 
 import json
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -152,17 +153,16 @@ def test_validate_cli_rejects_a_forged_official(tmp_path):
 
 
 def test_curated_official_fixtures_pass_the_gate():
-    """No curated fixture loses CONFIRMED except the synthetic leftpad one."""
-    for name in (
-        "bitnami",
-        "breaking-change-migration",
-        "django-eol",
-        "itext-license",
-        "spark-mainline-empty",
-        "terraform-support-change",
-    ):
-        with open(f"data/fixtures/{name}/event.json", encoding="utf-8") as f:
-            assert gate(OSSEvent(**json.load(f))) == [], name
+    """Every event file is installed with the package, so each needs official evidence.
+
+    An invented sample does not belong in this folder: a user cannot tell it
+    from a real event.
+    """
+    paths = sorted(Path("data/fixtures").glob("*/event.json"))
+    assert len(paths) >= 6
+    for path in paths:
+        event = OSSEvent(**json.loads(path.read_text(encoding="utf-8")))
+        assert gate(event) == [], path.parent.name
 
 
 def test_allowlist_hygiene():
