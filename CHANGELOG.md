@@ -13,6 +13,10 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ### Fixed
 
+- **The pre-commit hook runs on every npm and PyPI lockfile the gate reads** ([#456](https://github.com/IkarusAILabs/OpenPulse/issues/456)). A commit that changed only `Pipfile.lock`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` did not start it, so an edited hash was not checked until CI.
+
+  **Upgrade note:** the hook runs on more commits once you update its `rev`, so it can stop a commit that passed before.
+
 - **A `go.sum` no longer makes every Go repository PARTIAL** ([#454](https://github.com/IkarusAILabs/OpenPulse/issues/454)). OpenPulse tried to read it as a TOML lockfile and failed. `check --github-repo` now counts it as covered by the `go.mod` beside it when that has `go 1.17` or later, which lists indirect modules too. Coverage stays PARTIAL, with a clear reason, when the `go` line is older or missing, when a `replace` names another module, or when there is no `go.mod` beside it. No line of `go.sum` is read as a dependency.
 - **A command given a `go.sum` as a lockfile points to `go.mod`** instead of showing a TOML error.
 

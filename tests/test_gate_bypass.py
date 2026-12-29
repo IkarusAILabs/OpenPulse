@@ -496,6 +496,13 @@ def test_every_lockfile_format_states_whether_its_digests_are_checked():
     assert set(DIGEST_LOCKS) == DIGEST_FORMATS
 
 
+@pytest.mark.parametrize("fmt", sorted(DIGEST_LOCKS))
+@pytest.mark.parametrize("directory", ["", "services/api/"])
+def test_the_hook_selects_every_lockfile_whose_digests_are_checked(fmt, directory):
+    """The hook missed four of them, so an edited hash was not checked at commit (#456)."""
+    assert re.search(_hook_files(), directory + DIGEST_LOCKS[fmt][0])
+
+
 @pytest.mark.parametrize("created_by", ['created-by = "pip"\n', ""])
 def test_a_pylock_is_refused_not_read_as_an_empty_poetry_lock(created_by, tmp_path):
     """PEP 751's `lock-version` was taken for Poetry's: no packages, so a pass."""
