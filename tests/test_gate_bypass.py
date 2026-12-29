@@ -388,6 +388,87 @@ def test_a_move_to_pnpm_lockfile_13_is_still_checked(integrity, exit_code, tmp_p
     assert result.exit_code == exit_code, result.output
 
 
+# ---------------------------------------------------------------------------
+# A file that is not read is not a pass (v0.27.2)
+# ---------------------------------------------------------------------------
+
+HASHES = " \\\n    --hash=sha256:" + "a" * 64 + " \\\n    --hash=sha256:" + "b" * 64 + "\n"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "django==4.2" + HASHES + "    # via app\nevil-pkg==1.0" + HASHES,
+        "django==4.2\nevil-pkg==1.0" + HASHES,
+        "evil-pkg==1.0 --hash=sha256:" + "a" * 64 + "\n",
+        "evil-pkg==1.0 ; python_version > '3' \\\r\n\t--hash=sha256:" + "a" * 64 + "\r\n",
+        "evil-pkg\\\n==1.\\\n0\n",
+        "evil-pkg==1.0\t# a comment after a tab\n",
+        "evil-pkg==1.0 \\",
+        "\\evil-pkg==1.0\\\n",
+        "evil-pkg==1.0 ; python_version > '3' or os_name == 'a;b'\n",
+    ],
+    ids=[
+        "pip-compile",
+        "one-hashed",
+        "one-line",
+        "marker-crlf",
+        "split",
+        "tab-comment",
+        "eof",
+        "leading-backslash",
+        "semicolon-in-marker",
+    ],
+)
+def test_a_requirement_with_hashes_is_checked(text, tmp_path):
+    """The pin was listed as "not checked" and the gate passed, blocklist or not."""
+    policy = _policy(tmp_path, {"version": 1, "blocklist": ["PyPI:evil-pkg"]})
+    result = _gate(_write(tmp_path / "requirements.txt", text), "--policy", policy)
+    assert result.exit_code == 1, result.output
+    assert "PyPI:evil-pkg==1.0" in result.output
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("pnpm-lock.yaml", "lockfileVersion: '9.1'\npackages:\n  evil-pkg@1.0.0: {}\n"),
+        ("pnpm-lock.yaml", "lockfileVersion: '9.0'\npackages: [\n"),
+        ("pnpm-lock.yaml", '{"lockfileVersion": "13.1", "packages": {},}\n'),
+        ("pnpm-lock.yaml", "lockfileVersion: '9.1'\nimages: ['nginx:1.25']\n"),
+        ("pnpm-lock.yaml", "lockfileVersion: '9.1'\nnote: |\n  django==4.2\n"),
+        ("pnpm-lock.yaml", "nginx:1.25\n"),
+        ("pnpm-lock.main.yaml", "lockfileVersion: '9.1'\nimages: ['nginx:1.25']\n"),
+        ("yarn.lock", "django==4.2\n"),
+        ("renamed.yaml", "lockfileVersion: '9.1'\npackages: {}\n"),
+        ("environment.yml", "dependencies:\n  - pip\n"),
+        ("docker-compose.yml", "services:\n  web:\n    image: nginx:1.25\n"),
+        ("broken.yaml", "images: [\n"),
+    ],
+)
+def test_a_file_the_gate_cannot_read_is_never_an_image_list(name, text, tmp_path):
+    """It read as a list of image refs: no packages, so a pass."""
+    policy = _policy(tmp_path, {"version": 1, "blocklist": ["npm:evil-pkg"]})
+    result = _gate(_write(tmp_path / name, text), "--policy", policy)
+    assert result.exit_code == 2, result.output
+    assert "cannot be read as a dependency file" in result.output
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "refs"),
+    [
+        ("images.txt", "nginx:1.25\npostgres:16.2\n", 2),
+        ("images.yaml", "- nginx:1.25\n- postgres:16.2\n", 2),
+        ("values.yaml", "replicas: 2\nimages:\n  - nginx:1.25\n", 1),
+        ("list.yaml", "nginx:1.25\npostgres:16.2\n", 2),
+    ],
+)
+def test_real_image_lists_are_still_read(name, text, refs, tmp_path):
+    from core.agent_tools import _read_dependency_file
+
+    deps, _, kind = _read_dependency_file(_write(tmp_path / name, text))
+    assert (kind, len(deps)) == ("images", refs)
+
+
 def _npm_copies(first, second, second_version="4.17.21"):
     return json.dumps(
         {

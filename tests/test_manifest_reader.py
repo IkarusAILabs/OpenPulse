@@ -31,6 +31,19 @@ MALFORMED_FIXTURE = "data/fixtures/manifests/malformed.txt"
 
 
 class TestRequirementsReader:
+    def test_lines_are_joined_as_pip_joins_them(self):
+        deps, skipped = load_requirements_txt_doc(
+            "a==1 \\\n    --hash=sha256:aa \\\n    --hash=sha256:bb\n    # via app\n"
+            "b>=2 \\\n    --hash=sha256:cc\n"
+            "# c==3 \\\nd==4\n"
+            "-r \\\n  other.txt\n"
+        )
+        assert [(d["package"], d["version"]) for d in deps] == [("a", "1"), ("d", "4")]
+        assert skipped == [
+            "line 5: `b>=2`: no `==` pin - skipped, never range-guessed",
+            "line 9: pip option `-r   other.txt` - not a dependency",
+        ]
+
     def test_fixture_pins_three_and_records_four_skips(self):
         deps, skipped, fmt = read_manifest(REQUIREMENTS_FIXTURE)
         assert fmt == "requirements"

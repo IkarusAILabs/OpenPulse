@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterator
 from typing import Any
 
 from core import sbom_reader
@@ -78,11 +79,35 @@ def _toml_module() -> Any:
     return tomllib
 
 
-def _strip_req_comment(line: str) -> str:
-    """Drop a trailing ` # comment` (pip-compile style annotations)."""
-    if " #" in line:
-        return line.split(" #", 1)[0]
-    return line
+#: pip's own comment rule: a `#` at the start or after whitespace.
+_REQ_COMMENT = re.compile(r"(?:^|\s)#.*$")
+
+
+def requirement_lines(text: str) -> Iterator[tuple[int, str]]:
+    """The logical lines of a requirements file, as pip reads them.
+
+    Yields (number of the first physical line, line). A line that ends in a
+    backslash continues on the next one, which is how a requirement is written
+    with its `--hash` options. A comment line ends the continuation.
+    """
+    first, parts = 0, []
+    for number, raw in enumerate(text.splitlines(), 1):
+        comment = raw.lstrip().startswith("#")
+        first = first if parts else number
+        if raw.endswith("\\") and not comment:
+            parts.append(raw.strip("\\"))  # both ends, as pip does
+            continue
+        line = "".join([*parts, " " + raw if comment else raw])
+        parts = []
+        if line := _REQ_COMMENT.sub("", line).strip():
+            yield first, line
+    if line := _REQ_COMMENT.sub("", "".join(parts)).strip():
+        yield first, line
+
+
+def _without_options(line: str) -> str:
+    """A requirement without the options pip allows after it (`--hash=...`)."""
+    return re.split(r"\s-", line, maxsplit=1)[0].rstrip()
 
 
 def _parse_pep508_requirement(line: str) -> tuple[dict[str, Any] | None, str]:
@@ -109,7 +134,8 @@ def _parse_pep508_requirement(line: str) -> tuple[dict[str, Any] | None, str]:
         # current interpreter, not the declared dependency itself -
         # the manifest still depends on the package. Drop the marker
         # and keep the requirement.
-        rest = rest.rsplit(";", 1)[0].strip()
+        # A marker can hold a `;` of its own, inside a string.
+        rest = rest.split(";", 1)[0].strip()
     if rest.startswith("=="):
         version = rest[2:].strip().strip(chr(34) + chr(39))
         if _exact_version(version):
@@ -122,23 +148,20 @@ def load_requirements_txt_doc(text: str) -> tuple[list[dict[str, Any]], list[str
 
     Returns (dependencies, skipped) - same contract as
     `sbom_reader.load_sbom_doc`. Comments, blank lines and pip
-    options are skipped (options are recorded - `-r` includes and
+    options are skipped (an option line is recorded - `-r` includes and
     `-c` constraints expand to lines we never see, so refusing the
     option line keeps the accounting honest); unpinned/URL/editable/
     path entries are skipped and recorded with their reason.
     """
     deps: list[dict[str, Any]] = []
     skipped: list[str] = []
-    for i, raw in enumerate(text.splitlines()):
-        line = _strip_req_comment(raw.strip())
-        if not line or line.startswith("#"):
-            continue
+    for number, line in requirement_lines(text):
         if line.startswith("-"):
-            skipped.append(f"line {i + 1}: pip option `{line}` - not a dependency")
+            skipped.append(f"line {number}: pip option `{line}` - not a dependency")
             continue
-        dep, reason = _parse_pep508_requirement(line)
+        dep, reason = _parse_pep508_requirement(_without_options(line))
         if dep is None:
-            skipped.append(f"line {i + 1}: {reason}")
+            skipped.append(f"line {number}: {reason}")
         else:
             deps.append(dep)
     return deps, skipped
@@ -154,14 +177,11 @@ def _looks_like_requirements(text: str) -> bool:
     be present. Reuses `_parse_pep508_requirement` - one grammar
     for detection and parsing, not two that can drift.
     """
-    for raw in text.splitlines():
-        stripped = raw.strip()
-        if not stripped or stripped.startswith("#") or stripped.startswith("-"):
-            continue
-        dep, _ = _parse_pep508_requirement(_strip_req_comment(stripped))
-        if dep is not None:
-            return True
-    return False
+    return any(
+        _parse_pep508_requirement(_without_options(line))[0] is not None
+        for _, line in requirement_lines(text)
+        if not line.startswith("-")
+    )
 
 
 def _deps_from_pep508_list(items: Any, origin: str) -> tuple[list[dict[str, Any]], list[str]]:
