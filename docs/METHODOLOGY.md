@@ -542,6 +542,12 @@ Files OpenPulse recognises but cannot read, such as `bun.lockb`,
 `pylock.toml` and `gradle.lockfile`, are listed as not inspected, so coverage is PARTIAL
 (v0.16.0 S1). A `Pipfile` is also listed unless a `Pipfile.lock` in the
 same directory covers it.
+A `go.sum` is a list of checksums. It can name versions the build never uses,
+so its lines are never read as dependencies. It is covered by the `go.mod` in
+the same directory when that file has `go 1.17` or later, because it then lists
+indirect modules too. Coverage is PARTIAL, with the reason, when the `go` line
+is older or missing, when a `replace` names another module (the build uses that
+one, and it is not inspected), or when there is no `go.mod` beside it.
 Requirements variants (`requirements-*.txt`, `requirements_*.txt`,
 `constraints*.txt`, any `.txt` in a `requirements/` directory) are read
 with the requirements parser (v0.18.0 S2). A `-r` or `-c` include pulls
@@ -564,8 +570,8 @@ webhook body, the SARIF notification and the job summary) names what was
 not inspected by category, with counts, before the details: unsupported
 dependency files, requirements includes not inspected, files over the
 size limit, the repository size cap, the file-count cap, a truncated
-tree, unsafe paths, and files that could not be fetched or parsed. The
-SARIF run carries them as `inspection_coverage_categories`. `check`'s
+tree, unsafe paths, Go modules not fully listed, and files that could
+not be fetched or parsed. The SARIF run carries them as `inspection_coverage_categories`. `check`'s
 closing count says when it is over PARTIAL or FAILED coverage. Whether
 `--fail-on` should also fail on PARTIAL by default is open (decision 15);
 today that needs `--fail-on-partial`.

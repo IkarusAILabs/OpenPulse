@@ -1036,3 +1036,26 @@ class TestYarnLock:
         assert [(d["package"], d["version"]) for d in deps] == ([("pkg", "1.0.0")] if kept else [])
         assert len(skipped) == (0 if kept else 1)
         assert lockfile_digests(str(lock)) == {}
+
+
+@pytest.mark.parametrize(
+    "name, text",
+    [
+        ("go.sum", "github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5Uw=\n"),
+        ("copy.txt", "github.com/pkg/errors v0.9.1/go.mod h1:bwawxfHBFNV+L2hUp1rHA=\r\n"),
+        ("go.sum", ""),
+    ],
+)
+def test_go_sum_is_refused_and_points_to_go_mod(tmp_path, name, text):
+    """#454: go.sum can name versions the build never uses."""
+    from click.testing import CliRunner
+
+    from cli.main import cli
+
+    path = tmp_path / name
+    path.write_bytes(text.encode())
+
+    out = CliRunner().invoke(cli, ["check", "--lockfile", str(path)])
+
+    assert out.exit_code != 0
+    assert "--manifest go.mod" in out.output and "TOML" not in out.output

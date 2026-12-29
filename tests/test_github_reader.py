@@ -903,3 +903,110 @@ class TestIssue153ContentReads:
         assert [(d["package"], d["version"]) for d in inspection.dependencies] == [
             ("monolog/monolog", "2.9.1")
         ]
+
+
+GO_SUM = (
+    "github.com/pkg/errors v0.8.0 h1:WdK/asTD0HN+q6hsWO3/vpuAkAr+tw6aNJNDFFf0+qw=\n"
+    "github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=\n"
+    "github.com/pkg/errors v0.9.1/go.mod h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0=\n"
+)
+
+
+class TestGoSum:
+    """go.sum is a list of checksums: covered by go.mod or not, never dependencies (#454)."""
+
+    _inspect_tree = TestUnsupportedDependencyFiles._inspect
+
+    def _inspect(self, monkeypatch, files):
+        return self._inspect_tree(monkeypatch, list(files), blobs=files)
+
+    def _go_mod(self, go_line, more=""):
+        return (
+            f"module example.com/app\n\n{go_line}\n\nrequire github.com/pkg/errors v0.9.1\n{more}"
+        )
+
+    @pytest.mark.parametrize(
+        "go_line",
+        ["go 1.17", "go 1.21.0", "go 1.23rc1", 'go "1.22"', "go 1.22 // newest", "go 2.0"],
+    )
+    def test_go_mod_that_lists_every_module_covers_go_sum(self, monkeypatch, go_line):
+        inspection = self._inspect(
+            monkeypatch, {"svc/go.mod": self._go_mod(go_line), "svc/go.sum": GO_SUM}
+        )
+
+        assert inspection.coverage == COVERAGE_COMPLETE, inspection.coverage_reasons
+        assert [(d["package"], d["version"], d["path"]) for d in inspection.dependencies] == [
+            ("github.com/pkg/errors", "v0.9.1", "svc/go.mod")
+        ]
+
+    @pytest.mark.parametrize(
+        "go_line, found",
+        [
+            ("go 1.16", "`go 1.16`"),
+            ("go 1.9", "`go 1.9`"),
+            ("", "no `go` line"),
+            ("// go 1.22", "no `go` line"),
+        ],
+    )
+    def test_an_older_go_mod_can_leave_modules_out(self, monkeypatch, go_line, found):
+        inspection = self._inspect(monkeypatch, {"go.mod": self._go_mod(go_line), "go.sum": GO_SUM})
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        (reason,) = inspection.coverage_reasons
+        assert reason.startswith("go.sum: ") and found in reason
+        assert [d["version"] for d in inspection.dependencies] == ["v0.9.1"]
+
+    @pytest.mark.parametrize(
+        "replace",
+        [
+            "replace github.com/pkg/errors => github.com/fork/errors v1.0.0\n",
+            "replace (\n\tgithub.com/pkg/errors v0.9.1 => github.com/pkg/errors v0.8.0 // old\n)\n",
+        ],
+    )
+    def test_a_replacement_module_is_not_inspected(self, monkeypatch, replace):
+        inspection = self._inspect(
+            monkeypatch, {"go.mod": self._go_mod("go 1.22", replace), "go.sum": GO_SUM}
+        )
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        (reason,) = inspection.coverage_reasons
+        assert "replaces 1 module(s) with another module" in reason
+
+    @pytest.mark.parametrize("target", ["./errors", "../errors", "/src/errors", '"../my errors"'])
+    def test_a_replacement_folder_is_covered(self, monkeypatch, target):
+        go_mod = self._go_mod("go 1.22", f"replace github.com/pkg/errors => {target}\n")
+        inspection = self._inspect(monkeypatch, {"go.mod": go_mod, "go.sum": GO_SUM})
+
+        assert inspection.coverage == COVERAGE_COMPLETE, inspection.coverage_reasons
+
+    @pytest.mark.parametrize("other", [{}, {"api/go.mod": None}])
+    def test_go_sum_without_go_mod_beside_it(self, monkeypatch, other):
+        files = {path: self._go_mod("go 1.22") for path in other}
+        inspection = self._inspect(monkeypatch, {**files, "go.sum": GO_SUM})
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        (reason,) = inspection.coverage_reasons
+        assert reason.startswith("go.sum: no go.mod beside it was inspected")
+        assert all(d["path"] == "api/go.mod" for d in inspection.dependencies)
+
+    def test_a_go_mod_that_cannot_be_read_stays_partial(self, monkeypatch):
+        inspection = self._inspect(
+            monkeypatch, {"go.mod": "module example.com/app\n\ngo 1.22\n", "go.sum": GO_SUM}
+        )
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        assert inspection.coverage_reasons == ["go.mod: go.mod declares no `require` directive"]
+        assert inspection.dependencies == []
+
+    def test_every_go_sum_is_judged_by_its_own_go_mod(self, monkeypatch):
+        inspection = self._inspect(
+            monkeypatch,
+            {
+                "new/go.mod": self._go_mod("go 1.22"),
+                "new/go.sum": GO_SUM,
+                "old/go.mod": self._go_mod("go 1.15"),
+                "old/go.sum": GO_SUM,
+            },
+        )
+
+        assert [r.partition(":")[0] for r in inspection.coverage_reasons] == ["old/go.sum"]

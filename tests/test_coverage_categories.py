@@ -31,6 +31,9 @@ TEMPLATES = {
         "file-count cap reached"
     ),
     "a/../b: rejected unsafe repository path": "unsafe paths",
+    "svc/go.sum: go.mod has `go 1.16`; before Go 1.17 it can leave out indirect dependencies": (
+        "Go modules not fully listed"
+    ),
     "poetry.lock: blob sha mismatch": coverage.UNREADABLE,
     "sbom.json: not a valid CycloneDX or SPDX SBOM: bad": coverage.UNREADABLE,
 }

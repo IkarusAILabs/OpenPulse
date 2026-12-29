@@ -2,6 +2,15 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
+## Unreleased
+
+### Fixed
+
+- **A `go.sum` no longer makes every Go repository PARTIAL** ([#454](https://github.com/IkarusAILabs/OpenPulse/issues/454)). OpenPulse tried to read it as a TOML lockfile and failed. `check --github-repo` now counts it as covered by the `go.mod` beside it when that has `go 1.17` or later, which lists indirect modules too. Coverage stays PARTIAL, with a clear reason, when the `go` line is older or missing, when a `replace` names another module, or when there is no `go.mod` beside it. No line of `go.sum` is read as a dependency.
+- **A command given a `go.sum` as a lockfile points to `go.mod`** instead of showing a TOML error.
+
+  **Upgrade note:** coverage of many Go repositories goes from PARTIAL to COMPLETE, so `--fail-on-partial` can pass where it failed. The dependencies that are checked do not change.
+
 ## 0.27.1 — 2026-12-28
 
 A security release. `openpulse gate` passed lockfile changes that its documentation says it stops. No evidence-contract version change.
