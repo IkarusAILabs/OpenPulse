@@ -580,11 +580,13 @@ Monorepos (v0.18.0 S5): every member is found and read, or listed as not
 inspected. `packages/`, the conventional monorepo directory, is searched;
 only NuGet's restore folder under it (`packages/<Id>.<version>/`) is
 skipped. A `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` covers the
-`package.json` in the same directory. An npm workspace's `package-lock.json` also covers
-the members it lists. A `package.json` with neither form of coverage is
-listed as not inspected. pnpm, Yarn and Bun workspace members are not yet covered
-through a root `pnpm-lock.yaml`, `yarn.lock` or `bun.lock`, so in such a monorepo each
-member's `package.json` makes coverage PARTIAL. pnpm and Yarn Berry (v2+)
+`package.json` in the same directory. It also covers the workspace members it
+names itself: npm `packages` keys, pnpm `importers`, Bun `workspaces` and Yarn
+Berry `workspace:` resolutions. The lockfile must have been read, and must name
+that exact directory; a folder layout or a glob such as `packages/*` is never
+enough. A Yarn v1 lockfile names no members, so each member's `package.json`
+makes coverage PARTIAL there. A `package.json` with neither form of coverage is
+listed as not inspected. pnpm and Yarn Berry (v2+)
 lockfiles usually don't record which registry a package came from (it is set
 in `.npmrc` or `.yarnrc.yml`), so a package from a private default registry
 is read as the public npm package of the same name; Yarn v1 records the URL

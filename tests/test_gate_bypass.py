@@ -463,7 +463,7 @@ def test_the_file_check_for_agents_covers_the_same_digests(fmt, tmp_path, monkey
 def test_every_lockfile_format_states_whether_its_digests_are_checked():
     """A new reader must be sorted here, or the gate would skip its digests."""
     source = (ROOT / "core/lockfile_reader.py").read_text(encoding="utf-8")
-    body = source.split("def read_lockfile(")[1].split("\ndef ")[0]
+    body = source.split("def _read_lockfile(")[1].split("\ndef ")[0]
     formats = set(re.findall(r'return .*"([a-z]+)"\)?$', body, re.MULTILINE))
     not_checked = {"cargo", "composer", "nuget"}  # no registry digest check (#387)
     assert formats == DIGEST_FORMATS | not_checked

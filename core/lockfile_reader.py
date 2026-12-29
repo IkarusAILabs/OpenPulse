@@ -680,7 +680,7 @@ def _parse_yarn_v1_pins(text: str) -> tuple[LockedDigests, list[str]]:
     return pins, skipped
 
 
-def _parse_yarn_berry_pins(text: str) -> tuple[LockedDigests, list[str]]:
+def _parse_yarn_berry_pins(text: str, members: list[str]) -> tuple[LockedDigests, list[str]]:
     try:
         doc = yaml.safe_load(text)
     except (yaml.YAMLError, RecursionError) as error:
@@ -723,14 +723,17 @@ def _parse_yarn_berry_pins(text: str) -> tuple[LockedDigests, list[str]]:
         pins.setdefault(("npm", name, version), {"integrity": []})
     if not pins and not skipped:
         raise ValueError("yarn.lock Berry format contains no dependency entries")
+    members += _yarn_members(doc)
     return pins, skipped
 
 
-def _yarn_pins(text: str) -> tuple[LockedDigests, list[str]] | None:
+def _yarn_pins(
+    text: str, members: list[str] | None = None
+) -> tuple[LockedDigests, list[str]] | None:
     if _YARN_V1_MARKER.search(text):
         return _parse_yarn_v1_pins(text)
     if _YARN_BERRY_MARKER.search(text):
-        return _parse_yarn_berry_pins(text)
+        return _parse_yarn_berry_pins(text, [] if members is None else members)
     return None
 
 
@@ -888,6 +891,46 @@ def _bun_pins(doc: dict[str, Any]) -> tuple[LockedDigests, list[str]]:
     return pins, skipped
 
 
+def _npm_members(doc: dict[str, Any]) -> list[str]:
+    """``packages`` keys of a package-lock.json outside ``node_modules``."""
+    packages = doc.get("packages")
+    if not isinstance(packages, dict):
+        return []
+    return [
+        str(key)
+        for key in packages
+        if key and "node_modules/" not in str(key) and not str(key).startswith("node_modules")
+    ]
+
+
+def _pnpm_members(docs: list[dict[str, Any]]) -> list[str]:
+    return [str(key) for doc in docs for key in doc.get("importers") or {}]
+
+
+def _yarn_members(doc: dict[str, Any]) -> list[str]:
+    """Directories of a Berry lockfile's ``name@workspace:directory`` resolutions.
+
+    Yarn v1 records no members.
+    """
+    resolutions = (entry.get("resolution") for entry in doc.values() if isinstance(entry, dict))
+    return [
+        text.partition("@workspace:")[2]
+        for text in resolutions
+        if isinstance(text, str) and "@workspace:" in text
+    ]
+
+
+def read_lockfile_members(path: str) -> tuple[list[dict[str, Any]], list[str], str, list[str]]:
+    """``read_lockfile`` plus the workspace directories the lockfile names itself.
+
+    They are relative to the lockfile, as npm, pnpm, Yarn Berry and Bun record
+    them. A glob is never expanded, and a file that is refused names none.
+    """
+    members: list[str] = []
+    deps, skipped, fmt = _read_lockfile(path, members)
+    return deps, skipped, fmt, members
+
+
 def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
     """One lockfile from disk -> (dependencies, skipped, format).
 
@@ -898,6 +941,11 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
     structure is pnpm. JSON with both an integer `lockfileVersion` and
     `workspaces`, with or without trailing commas, is Bun. All formats share the SBOM-sized cap.
     """
+    return _read_lockfile(path, [])
+
+
+def _read_lockfile(path: str, members: list[str]) -> tuple[list[dict[str, Any]], list[str], str]:
+    """``read_lockfile``, adding the workspace directories it names to ``members``."""
     data = read_bytes(path, MAX_LOCKFILE_BYTES, "lockfile")
     try:
         doc = loads_json(data, "lockfile")
@@ -905,6 +953,7 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
         doc = None
     if isinstance(doc, dict) and not _is_bun_doc(doc):
         if isinstance(doc.get("lockfileVersion"), int):
+            members += _npm_members(doc)
             return (*load_package_lock_doc(doc), "npm")
         if is_composer_lock_doc(doc):
             return (*load_composer_lock_doc(doc), "composer")
@@ -929,14 +978,16 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
     bun_doc = _parse_bun(text)
     if bun_doc is not None:
         pins, skipped = _bun_pins(bun_doc)
+        members += [str(key) for key in bun_doc["workspaces"]]
         deps = [_pinned_dep(package, ecosystem, version) for ecosystem, package, version in pins]
         return deps, skipped, "bun"
     pnpm_docs = _parse_pnpm_yaml(text)
     if pnpm_docs is not None:
         pins, skipped = _pnpm_pins(pnpm_docs)
+        members += _pnpm_members(pnpm_docs)
         deps = [_pinned_dep(package, ecosystem, version) for ecosystem, package, version in pins]
         return deps, skipped, "pnpm"
-    yarn_result = _yarn_pins(text)
+    yarn_result = _yarn_pins(text, members)
     if yarn_result is not None:
         pins, skipped = yarn_result
         deps = [_pinned_dep(package, ecosystem, version) for ecosystem, package, version in pins]
