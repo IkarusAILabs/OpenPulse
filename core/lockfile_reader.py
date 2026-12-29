@@ -22,6 +22,7 @@ clean error instead of pulling a parser in.
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Iterator
 from typing import Any
@@ -920,6 +921,11 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
         text = data.decode("utf-8")
     except UnicodeDecodeError as e:
         raise ValueError(f"lockfile is not UTF-8 text: {e}") from None
+    if _GO_SUM_LINE.match(text.lstrip("\ufeff\r\n\t ")) or os.path.basename(path) == "go.sum":
+        raise ValueError(
+            "go.sum lists checksums, not the versions a build uses: it can name versions the "
+            "project never selected; read the go.mod beside it instead (`--manifest go.mod`)"
+        )
     bun_doc = _parse_bun(text)
     if bun_doc is not None:
         pins, skipped = _bun_pins(bun_doc)
@@ -956,6 +962,9 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
         "root `version` - refusing to guess the lockfile format"
     )
 
+
+#: ``example.com/mod v1.2.3 h1:<hash>=`` or ``example.com/mod v1.2.3/go.mod h1:<hash>=``.
+_GO_SUM_LINE = re.compile(r"\S+ v\S+ h1:\S+[ \t]*(\r?\n|$)")
 
 #: (ecosystem, name, version) -> {"sha256": [...]} (PyPI) or {"integrity": [...]} (npm)
 LockedDigests = dict[tuple[str, str, str], dict[str, list[str]]]

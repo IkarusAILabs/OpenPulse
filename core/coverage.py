@@ -24,6 +24,7 @@ _MATCHERS = (
     ("repository size cap reached", "repository size cap"),
     ("file-count cap reached", "file cap ("),
     ("unsafe paths", "rejected unsafe repository path"),
+    ("Go modules not fully listed", "go.sum: "),
 )
 #: Everything else the reader records: a blob that could not be fetched,
 #: verified or parsed, or a repository that could not be enumerated.

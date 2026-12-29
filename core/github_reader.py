@@ -23,7 +23,7 @@ from collectors.errors import as_error, redact
 from core.bounded_io import read_bytes
 from core.image_inventory import read_image_inventory
 from core.lockfile_reader import read_lockfile
-from core.manifest_reader import load_requirements_txt_doc, read_manifest
+from core.manifest_reader import go_mod_gap, load_requirements_txt_doc, read_manifest
 from core.sbom_reader import MAX_SBOM_BYTES, load_sbom_doc, load_spdx_doc
 
 GITHUB_API = "https://api.github.com"
@@ -651,6 +651,9 @@ class _Discovery:
     #: (path, reason) of package.json files with no package-lock.json beside
     #: them: covered if an ancestor's lockfile lists them as workspace members.
     pending_package_json: list[tuple[str, str]] = field(default_factory=list)
+    #: go.sum paths. They are never read: each is covered by the go.mod beside
+    #: it when that lists every module version the build uses.
+    go_sums: list[str] = field(default_factory=list)
 
 
 def discover_dependency_files(
@@ -687,6 +690,7 @@ def discover_dependency_files(
     skip_reasons: list[str] = []
     skipped_dirs: dict[str, int] = {}
     pending_package_json: list[tuple[str, str]] = []
+    go_sums: list[str] = []
     limits: list[str] = []
     total_size = 0
     npm_lock_dirs = {
@@ -743,6 +747,10 @@ def discover_dependency_files(
             skip_reasons.append(f"{path}: rejected unsafe repository path")
             continue
 
+        if filename == "go.sum":
+            go_sums.append(path)
+            continue
+
         size = int(entry.get("size", 0) or 0)
         if size > MAX_BLOB_BYTES:
             skip_reasons.append(
@@ -778,6 +786,7 @@ def discover_dependency_files(
         skipped_dirs=skipped_dirs,
         limits_reached=limits,
         pending_package_json=pending_package_json,
+        go_sums=go_sums,
     )
 
 
@@ -869,6 +878,8 @@ def parse_dependency_file(
 
     if file_type == "requirements" or path.rpartition("/")[2] == "requirements.txt":
         file_info["includes"] = requirements_includes(content or "")
+    if path.rpartition("/")[2] == "go.mod":
+        file_info["go_mod_gap"] = go_mod_gap(content or "")
     if path.rpartition("/")[2] == "package-lock.json":
         file_info["npm_workspaces"] = npm_workspace_members(content or "")
 
@@ -1038,6 +1049,26 @@ def deduplicate_dependencies(deps: list[dict[str, Any]]) -> list[dict[str, Any]]
     return list(seen.values())
 
 
+def _go_sum_reasons(discovery: _Discovery) -> list[str]:
+    """Why each go.sum leaves something unread; nothing for a covered one.
+
+    go.sum is a list of checksums: it can name versions the build never uses,
+    so its lines are not dependencies. Call this once the go.mod files are read.
+    """
+    go_mods = {f["path"]: f for f in discovery.files if f["path"].rpartition("/")[2] == "go.mod"}
+    reasons = []
+    for path in discovery.go_sums:
+        go_mod = go_mods.get(path[: -len("go.sum")] + "go.mod")
+        gap = (
+            "no go.mod beside it was inspected, and go.sum does not say which versions are used"
+            if go_mod is None
+            else go_mod.get("go_mod_gap")
+        )
+        if gap:
+            reasons.append(f"{path}: {gap}")
+    return reasons
+
+
 def inspect_github_repo(
     repo_spec: str,
     cli_token: str | None = None,
@@ -1080,6 +1111,7 @@ def inspect_github_repo(
     if not discovery.files:
         # No lockfile was read, so no package.json is covered by a workspace.
         coverage_reasons.extend(reason for _path, reason in discovery.pending_package_json)
+        coverage_reasons.extend(_go_sum_reasons(discovery))
         scope = discovery_scope(repo, default_branch, commit_sha, discovery, 0)
         if not coverage_reasons:
             return RepoInspection(
@@ -1120,6 +1152,7 @@ def inspect_github_repo(
     for path, reason in discovery.pending_package_json:
         if not _covered_by_workspace(path, discovery.files):
             coverage_reasons.append(reason)
+    coverage_reasons.extend(_go_sum_reasons(discovery))
 
     # A `-r` / `-c` include pulls in lines this run read only if the target
     # was itself inspected; anything else is unknown, so coverage is PARTIAL.

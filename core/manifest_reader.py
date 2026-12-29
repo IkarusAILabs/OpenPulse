@@ -534,6 +534,46 @@ def load_go_mod_doc(text: str) -> tuple[list[dict[str, Any]], list[str]]:
     return deps, skipped
 
 
+_GO_DIRECTIVE_RE = re.compile(r"go\s+[\"`]?(\d+)\.(\d+)")
+_GO_LOCAL_TARGET_RE = re.compile(r"\.{0,2}[/\\]|\.{1,2}$|[A-Za-z]:[/\\]")
+
+
+def go_mod_gap(text: str) -> str | None:
+    """Why this go.mod does not list every module version a build uses.
+
+    None when it does. From `go 1.17` on, go.mod has a `require` for every
+    module that provides a package the main module imports, also indirectly;
+    without a `go` line Go assumes 1.16. A `replace` that names another module
+    builds with that one, which no `require` line shows
+    (https://go.dev/ref/mod#go-mod-file-go, #go-mod-file-replace).
+    """
+    version: tuple[int, int] | None = None
+    replaced = 0
+    in_block = False
+    for raw in text.splitlines():
+        line = raw.partition("//")[0].strip()
+        if "=>" in line:
+            target = line.partition("=>")[2].strip().lstrip('"`')
+            if not _GO_LOCAL_TARGET_RE.match(target):
+                replaced += 1
+        if in_block:
+            in_block = not line.startswith(")")
+            continue
+        directive = _GO_DIRECTIVE_RE.match(line)
+        if directive and version is None:
+            version = (int(directive[1]), int(directive[2]))
+        in_block = line.endswith("(")
+    if version is None or version < (1, 17):
+        found = "no `go` line" if version is None else f"`go {version[0]}.{version[1]}`"
+        return f"go.mod has {found}; before Go 1.17 it can leave out indirect dependencies"
+    if replaced:
+        return (
+            f"go.mod replaces {replaced} module(s) with another module; "
+            "the replacements were not inspected"
+        )
+    return None
+
+
 #: A full go module version: `v` + semver core (X.Y.Z, no leading
 #: zeros), optional prerelease (a `v0.0.0-20240101120000-abcdef123456`
 #: pseudo-version is the prerelease shape Go computes from a commit),
