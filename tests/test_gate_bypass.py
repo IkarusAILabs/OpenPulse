@@ -283,6 +283,13 @@ def _pnpm(_sha, sri):
     )
 
 
+def _pnpm_13(_sha, sri):
+    return (
+        '---\n{\n\t"lockfileVersion": "13.0",\n\t"projects": {".": {},},\n'
+        f'\t"packages": {{"lodash@4.17.21": {{"integrity": "{sri}",}},}},\n}}\n'
+    )
+
+
 def _yarn(_sha, sri):
     return (
         "# yarn lockfile v1\n\n\nlodash@^4.17.21:\n"
@@ -313,6 +320,9 @@ DIGEST_LOCKS = {
     "bun": ("bun.lock", _bun),
 }
 
+#: The same checks, for a second layout of a format.
+GATE_LOCKS = {**DIGEST_LOCKS, "pnpm-13": ("pnpm-lock.yaml", _pnpm_13)}
+
 
 def _registry(url):
     if urlsplit(url).hostname == "pypi.org":
@@ -320,12 +330,12 @@ def _registry(url):
     return 200, {"dist": {"integrity": SRI_GOOD}}
 
 
-@pytest.mark.parametrize("fmt", sorted(DIGEST_LOCKS))
+@pytest.mark.parametrize("fmt", sorted(GATE_LOCKS))
 def test_the_gate_checks_edited_hashes_in_every_npm_and_pypi_lockfile(fmt, tmp_path, monkeypatch):
     """Only package-lock.json and poetry.lock had their digests checked: a hash
     edited in a uv, Pipfile, pnpm, Yarn or Bun lockfile passed the gate."""
     monkeypatch.setattr("core.digest_integrity.default_fetch", _registry)
-    name, lock = DIGEST_LOCKS[fmt]
+    name, lock = GATE_LOCKS[fmt]
     good = _write(tmp_path / "base" / name, lock(SHA_GOOD, SRI_GOOD))
     evil = _write(tmp_path / name, lock(SHA_EVIL, SRI_EVIL))
     policy = _policy(tmp_path, {"version": 1, "blocklist": ["PyPI:evil-pkg"]})
@@ -341,12 +351,12 @@ def _hash_removed_policy(tmp_path, **extra):
     return _policy(tmp_path, {"version": 1, "blocklist": ["PyPI:evil-pkg"], **extra})
 
 
-@pytest.mark.parametrize("fmt", sorted(DIGEST_LOCKS))
+@pytest.mark.parametrize("fmt", sorted(GATE_LOCKS))
 @pytest.mark.parametrize("bump", [False, True], ids=["same-version", "version-bumped"])
 def test_a_removed_hash_fails_the_gate(fmt, bump, tmp_path, monkeypatch):
     """No digest left to compare is not a pass when the base lockfile had one."""
     monkeypatch.setattr("core.digest_integrity.default_fetch", _registry)
-    name, lock = DIGEST_LOCKS[fmt]
+    name, lock = GATE_LOCKS[fmt]
     good = _write(tmp_path / "base" / name, lock(SHA_GOOD, SRI_GOOD))
     text = lock("not-a-digest", "sha512-!")
     if bump:
@@ -360,6 +370,22 @@ def test_a_removed_hash_fails_the_gate(fmt, bump, tmp_path, monkeypatch):
     relaxed = _hash_removed_policy(tmp_path, unchecked="pass")
     passed = _gate(head, "--base", good, "--policy", relaxed)
     assert passed.exit_code == 0 and "INSUFFICIENT_EVIDENCE" in passed.output
+
+
+@pytest.mark.parametrize(
+    ("integrity", "exit_code"),
+    [(SRI_GOOD, 0), (SRI_EVIL, 1), (None, 1)],
+    ids=["same", "edited", "removed"],
+)
+def test_a_move_to_pnpm_lockfile_13_is_still_checked(integrity, exit_code, tmp_path, monkeypatch):
+    monkeypatch.setattr("core.digest_integrity.default_fetch", _registry)
+    base = _write(tmp_path / "base/pnpm-lock.yaml", _pnpm(None, SRI_GOOD))
+    text = _pnpm_13(None, integrity)
+    if integrity is None:
+        text = text.replace('"integrity": "None",', "")
+    head = _write(tmp_path / "pnpm-lock.yaml", text)
+    result = _gate(head, "--base", base, "--policy", _hash_removed_policy(tmp_path))
+    assert result.exit_code == exit_code, result.output
 
 
 def _npm_copies(first, second, second_version="4.17.21"):
@@ -448,15 +474,15 @@ def test_a_hash_edited_during_a_session_is_compared_again():
     assert (good["status"], evil["status"]) == ("VERIFIED_RELATIONSHIP", "VERIFIED_FAILURE")
 
 
-@pytest.mark.parametrize("fmt", sorted(DIGEST_LOCKS))
+@pytest.mark.parametrize("fmt", sorted(GATE_LOCKS))
 def test_the_file_check_for_agents_covers_the_same_digests(fmt, tmp_path, monkeypatch):
     from core.agent_tools import _digest_integrity, _read_dependency_file
 
     monkeypatch.setattr("core.digest_integrity.default_fetch", _registry)
-    name, lock = DIGEST_LOCKS[fmt]
+    name, lock = GATE_LOCKS[fmt]
     evil = _write(tmp_path / name, lock(SHA_EVIL, SRI_EVIL))
     deps, _, kind = _read_dependency_file(evil)
-    assert kind == fmt and kind in DIGEST_FORMATS
+    assert kind == fmt.removesuffix("-13") and kind in DIGEST_FORMATS
     assert _digest_integrity(evil, deps, Lookups())["VERIFIED_FAILURE"] == 1
 
 

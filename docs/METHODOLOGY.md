@@ -581,7 +581,7 @@ inspected. `packages/`, the conventional monorepo directory, is searched;
 only NuGet's restore folder under it (`packages/<Id>.<version>/`) is
 skipped. A `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` covers the
 `package.json` in the same directory. It also covers the workspace members it
-names itself: npm `packages` keys, pnpm `importers`, Bun `workspaces` and Yarn
+names itself: npm `packages` keys, pnpm `importers` (`projects` in version 13.0), Bun `workspaces` and Yarn
 Berry `workspace:` resolutions. The lockfile must have been read, and must name
 that exact directory; a folder layout or a glob such as `packages/*` is never
 enough. A Yarn v1 lockfile names no members, so each member's `package.json`

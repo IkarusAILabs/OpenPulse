@@ -6,6 +6,7 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ### Added
 
+- **`pnpm-lock.yaml` version 13.0 is read**, the format newer pnpm releases can write: JSON with trailing commas, often after a YAML document for pnpm itself. OpenPulse refused the whole file with a message about a tab character. Its dependencies, workspace members and digests are now read, and `openpulse gate` checks those digests as it does for versions 6.0 and 9.0. A file that repeats a key, or gives one package two different `integrity` values, is refused.
 - **pnpm, Bun and Yarn Berry monorepos can inspect COMPLETE** ([#457](https://github.com/IkarusAILabs/OpenPulse/issues/457)). `check --github-repo` counts the `package.json` of a workspace member as covered when a lockfile that was read names its directory, as it already did for npm. A member the lockfile does not name still makes coverage PARTIAL, and so does every member under Yarn v1, whose lockfile names none.
 
   **Upgrade note:** coverage of such repositories can go from PARTIAL to COMPLETE, so `--fail-on-partial` can pass where it failed. The dependencies that are checked do not change.
