@@ -321,7 +321,11 @@ DIGEST_LOCKS = {
 }
 
 #: The same checks, for a second layout of a format.
-GATE_LOCKS = {**DIGEST_LOCKS, "pnpm-13": ("pnpm-lock.yaml", _pnpm_13)}
+GATE_LOCKS = {
+    **DIGEST_LOCKS,
+    "pnpm-13": ("pnpm-lock.yaml", _pnpm_13),
+    "npm-shrinkwrap": ("npm-shrinkwrap.json", DIGEST_LOCKS["npm"][1]),
+}
 
 
 def _registry(url):
@@ -563,7 +567,7 @@ def test_the_file_check_for_agents_covers_the_same_digests(fmt, tmp_path, monkey
     name, lock = GATE_LOCKS[fmt]
     evil = _write(tmp_path / name, lock(SHA_EVIL, SRI_EVIL))
     deps, _, kind = _read_dependency_file(evil)
-    assert kind == fmt.removesuffix("-13") and kind in DIGEST_FORMATS
+    assert kind == fmt.partition("-")[0] and kind in DIGEST_FORMATS
     assert _digest_integrity(evil, deps, Lookups())["VERIFIED_FAILURE"] == 1
 
 
@@ -577,11 +581,11 @@ def test_every_lockfile_format_states_whether_its_digests_are_checked():
     assert set(DIGEST_LOCKS) == DIGEST_FORMATS
 
 
-@pytest.mark.parametrize("fmt", sorted(DIGEST_LOCKS))
+@pytest.mark.parametrize("fmt", sorted(GATE_LOCKS))
 @pytest.mark.parametrize("directory", ["", "services/api/"])
 def test_the_hook_selects_every_lockfile_whose_digests_are_checked(fmt, directory):
     """The hook missed four of them, so an edited hash was not checked at commit (#456)."""
-    assert re.search(_hook_files(), directory + DIGEST_LOCKS[fmt][0])
+    assert re.search(_hook_files(), directory + GATE_LOCKS[fmt][0])
 
 
 @pytest.mark.parametrize("created_by", ['created-by = "pip"\n', ""])

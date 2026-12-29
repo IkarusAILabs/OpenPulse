@@ -86,7 +86,8 @@ def test_a_package_json_the_lockfile_does_not_list_is_not_inspected(monkeypatch)
     assert inspection.coverage == COVERAGE_PARTIAL
     assert inspection.coverage_reasons == [
         "tools/script/package.json: dependency file not supported; its dependencies were not "
-        "inspected (no package-lock.json, pnpm-lock.yaml, yarn.lock or bun.lock beside it)"
+        "inspected (no package-lock.json, npm-shrinkwrap.json, pnpm-lock.yaml, "
+        "yarn.lock or bun.lock beside it)"
     ]
 
 
@@ -156,6 +157,7 @@ FORMATS = pytest.mark.parametrize(
     ("name", "lock"),
     [
         ("package-lock.json", _npm),
+        ("npm-shrinkwrap.json", _npm),
         ("pnpm-lock.yaml", _pnpm),
         ("bun.lock", _bun),
         ("yarn.lock", _berry),
@@ -225,6 +227,7 @@ def test_members_are_relative_to_their_lockfile(monkeypatch, name, lock):
     ("name", "text"),
     [
         ("package-lock.json", _npm("packages/api").replace("3", '"3"', 1)),
+        ("npm-shrinkwrap.json", _npm("packages/api").replace("3", '"3"', 1)),
         ("pnpm-lock.yaml", _pnpm("packages/api").replace("9.0", "5.4")),
         ("pnpm-lock.yaml", _pnpm("packages/api") + "  broken: [\n"),
         ("bun.lock", _bun("packages/api").replace('Version": 1', 'Version": 9')),

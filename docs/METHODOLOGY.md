@@ -579,8 +579,10 @@ today that needs `--fail-on-partial`.
 Monorepos (v0.18.0 S5): every member is found and read, or listed as not
 inspected. `packages/`, the conventional monorepo directory, is searched;
 only NuGet's restore folder under it (`packages/<Id>.<version>/`) is
-skipped. A `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` covers the
-`package.json` in the same directory. It also covers the workspace members it
+skipped. A `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock` or
+`bun.lock` covers the `package.json` in the same directory. When a directory has
+both npm files, both are read: npm up to version 11 uses `npm-shrinkwrap.json`,
+npm 12 ignores it, and the repository does not always say which npm it uses. It also covers the workspace members it
 names itself: npm `packages` keys, pnpm `importers` (`projects` in version 13.0), Bun `workspaces` and Yarn
 Berry `workspace:` resolutions. The lockfile must have been read, and must name
 that exact directory; a folder layout or a glob such as `packages/*` is never

@@ -78,7 +78,10 @@ def test_the_scope_names_ref_commit_patterns_and_counts(monkeypatch):
     assert "bun.lockb" in scope["recognised_not_read"]
     assert "yarn.lock" not in scope["recognised_not_read"]
     # Any of these lockfiles beside a package.json covers it (_unsupported_reason).
-    uncovered = "package.json (without package-lock.json, pnpm-lock.yaml, yarn.lock or bun.lock)"
+    uncovered = (
+        "package.json (without package-lock.json, npm-shrinkwrap.json, pnpm-lock.yaml, "
+        "yarn.lock or bun.lock)"
+    )
     assert uncovered in scope["recognised_not_read"]
     assert scope["skipped_directories"] == [
         {"directory": "node_modules", "files": 2},
