@@ -584,6 +584,9 @@ def _toml_module() -> Any:
 
 
 _PNPM_MARKER = re.compile(r"(?m)^lockfileVersion\s*:")
+_PNPM_JSON_MARKER = re.compile(r'"lockfileVersion"\s*:\s*"')
+_PNPM_DOCUMENT_START = re.compile(r"(?m)^---[ \t]*\r?$")
+_PNPM_VERSIONS = frozenset({"6.0", "9.0", "13.0"})
 _PNPM_PACKAGE = re.compile(
     r"(?P<name>(?:@[A-Za-z0-9._~-]+/)?[A-Za-z0-9._~-]+)"
     r"@(?P<version>[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?)"
@@ -737,35 +740,80 @@ def _yarn_pins(
     return None
 
 
-def _parse_pnpm_yaml(text: str) -> list[dict[str, Any]] | None:
+#: A string, or a comma directly before a closing bracket. Strings are matched
+#: whole (an unterminated one to the end), so commas inside them are kept.
+_STRING_OR_TRAILING_COMMA = re.compile(r'"(?:[^"\\]|\\.)*"?|,(?=\s*[}\]])', re.DOTALL)
+
+
+def _drop_trailing_commas(text: str) -> str:
+    """Plain JSON from the JSON that Bun and pnpm write, with trailing commas."""
+    return _STRING_OR_TRAILING_COMMA.sub(lambda m: "" if m[0] == "," else m[0], text)
+
+
+def _is_pnpm_json(doc: Any) -> bool:
+    """npm and Bun write an integer ``lockfileVersion``; pnpm writes a string."""
+    return isinstance(doc, dict) and isinstance(doc.get("lockfileVersion"), str)
+
+
+def _parse_pnpm(text: str) -> list[dict[str, Any]] | None:
     """The documents of a pnpm lockfile, or None for another format.
 
     A project that pins pnpm itself has two: pnpm's own packages, then the
     project's. Both are installed. One unsupported document refuses the file,
-    so that no package is left out silently.
+    so that no package is left out silently. Version 13.0 is written as JSON
+    with trailing commas, also after a first document that is YAML.
     """
-    if not _PNPM_MARKER.search(text):
+    parts = _PNPM_DOCUMENT_START.split(text.removeprefix("\ufeff"))
+    if not any(
+        (_PNPM_JSON_MARKER if part.lstrip().startswith("{") else _PNPM_MARKER).search(part)
+        for part in parts
+    ):
         return None
-    try:
-        docs = [doc for doc in yaml.safe_load_all(text) if doc is not None]
-    except (yaml.YAMLError, RecursionError) as error:
-        raise ValueError(f"invalid pnpm lockfile YAML: {error}") from None
+    docs = [doc for part in parts for doc in _load_pnpm_part(part) if doc is not None]
     for doc in docs or [None]:
         _check_pnpm_doc(doc)
     return docs
 
 
+def _load_pnpm_part(part: str) -> list[Any]:
+    if part.lstrip().startswith("{"):
+        try:
+            return [json.loads(_drop_trailing_commas(part), object_pairs_hook=_unique_keys)]
+        except (json.JSONDecodeError, RecursionError) as error:
+            raise ValueError(f"invalid pnpm lockfile JSON: {error}") from None
+    try:
+        return list(yaml.safe_load_all(part))
+    except (yaml.YAMLError, RecursionError) as error:
+        raise ValueError(f"invalid pnpm lockfile YAML: {error}") from None
+
+
+def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A repeated key is refused: pnpm might install the entry that was not read."""
+    found = dict(pairs)
+    if len(found) != len(pairs):
+        raise ValueError("pnpm lockfile repeats a key in one mapping")
+    return found
+
+
 def _check_pnpm_doc(doc: Any) -> None:
-    if not isinstance(doc, dict) or str(doc.get("lockfileVersion")) not in {"6.0", "9.0"}:
-        raise ValueError("pnpm lockfile must declare a supported lockfileVersion (6.0 or 9.0)")
-    if not any(key in doc for key in ("packages", "importers", "settings", *_PNPM_GROUPS)):
+    if not isinstance(doc, dict) or str(doc.get("lockfileVersion")) not in _PNPM_VERSIONS:
+        raise ValueError(
+            "pnpm lockfile must declare a supported lockfileVersion (6.0, 9.0 or 13.0)"
+        )
+    projects = _pnpm_projects_key(doc)
+    if not any(key in doc for key in ("packages", projects, "settings", *_PNPM_GROUPS)):
         raise ValueError("pnpm lockfile is missing its dependency or settings mappings")
 
 
+def _pnpm_projects_key(doc: dict[str, Any]) -> str:
+    return "projects" if str(doc["lockfileVersion"]) == "13.0" else "importers"
+
+
 def _pnpm_workspace_skips(doc: dict[str, Any]) -> list[str]:
-    importers = doc.get("importers", {".": doc})
+    section = _pnpm_projects_key(doc)
+    importers = doc.get(section, {".": doc})
     if not isinstance(importers, dict):
-        raise ValueError("pnpm lockfile `importers` must be a mapping")
+        raise ValueError(f"pnpm lockfile `{section}` must be a mapping")
     skipped = []
     for importer, entry in importers.items():
         if not isinstance(entry, dict):
@@ -775,10 +823,28 @@ def _pnpm_workspace_skips(doc: dict[str, Any]) -> list[str]:
             if not isinstance(requirements, dict):
                 raise ValueError(f"pnpm lockfile importer `{importer}` `{group}` needs a mapping")
             for package, reference in requirements.items():
-                version = reference.get("version") if isinstance(reference, dict) else reference
-                if isinstance(version, str) and version.startswith(_PNPM_LOCAL_REF):
+                if isinstance(reference, dict):
+                    # 13.0 leaves out a version that follows from the specifier.
+                    reference = reference.get("version", reference.get("specifier"))
+                if isinstance(reference, str) and reference.startswith(_PNPM_LOCAL_REF):
                     skipped.append(f"`{importer}:{package}`: workspace link has no npm identity")
     return skipped
+
+
+def _pnpm_resolution(key: str, entry: dict[str, Any], version: str) -> Any:
+    """A package's ``resolution`` with its ``integrity``, whatever the version.
+
+    13.0 writes the integrity on the package, and a ``resolution`` only when it
+    does not follow from the key.
+    """
+    if version != "13.0":
+        return entry.get("resolution")
+    resolution = entry.get("resolution", {})
+    if not isinstance(resolution, dict) or "integrity" not in entry:
+        return resolution
+    if resolution.get("integrity", entry["integrity"]) != entry["integrity"]:
+        raise ValueError(f"pnpm lockfile package `{key}` has two different integrity values")
+    return {**resolution, "integrity": entry["integrity"]}
 
 
 def _pnpm_pins(docs: list[dict[str, Any]]) -> tuple[LockedDigests, list[str]]:
@@ -791,6 +857,7 @@ def _pnpm_pins(docs: list[dict[str, Any]]) -> tuple[LockedDigests, list[str]]:
 
 def _read_pnpm_doc(doc: dict[str, Any], pins: LockedDigests) -> list[str]:
     """Add one document's packages to ``pins``; return what was skipped."""
+    lock_version = str(doc["lockfileVersion"])
     packages = doc.get("packages", {})
     if not isinstance(packages, dict):
         raise ValueError("pnpm lockfile `packages` must be a mapping")
@@ -800,12 +867,12 @@ def _read_pnpm_doc(doc: dict[str, Any], pins: LockedDigests) -> list[str]:
             skipped.append(f"`{key}`: package entry requires a string key and a mapping")
             continue
         # Version 6 prefixes registry keys with "/" and appends peer bindings in parentheses.
-        package_key = key.removeprefix("/") if str(doc["lockfileVersion"]) == "6.0" else key
+        package_key = key.removeprefix("/") if lock_version == "6.0" else key
         match = _PNPM_PACKAGE.fullmatch(package_key.split("(", 1)[0])
         if match is None:
             skipped.append(f"`{key}`: no pinned npm package identity (link, file, git or URL)")
             continue
-        resolution = entry.get("resolution")
+        resolution = _pnpm_resolution(key, entry, lock_version)
         if not isinstance(resolution, dict):
             skipped.append(f"`{key}`: missing or invalid resolution")
             continue
@@ -828,9 +895,6 @@ def _read_pnpm_doc(doc: dict[str, Any], pins: LockedDigests) -> list[str]:
 
 
 _BUN_NPM_REGISTRY = "https://registry.npmjs.org/"
-#: A string, or a comma directly before a closing bracket. Strings are matched
-#: whole (an unterminated one to the end), so commas inside them are kept.
-_BUN_STRING_OR_TRAILING_COMMA = re.compile(r'"(?:[^"\\]|\\.)*"?|,(?=\s*[}\]])', re.DOTALL)
 
 
 def _is_bun_doc(doc: Any) -> bool:
@@ -846,9 +910,8 @@ def _parse_bun(text: str) -> dict[str, Any] | None:
     """``bun.lock`` is JSON with trailing commas. None when the text is something else."""
     if not text.lstrip().startswith("{"):
         return None
-    plain = _BUN_STRING_OR_TRAILING_COMMA.sub(lambda m: "" if m[0] == "," else m[0], text)
     try:
-        doc = loads_json(plain, "lockfile")
+        doc = loads_json(_drop_trailing_commas(text), "lockfile")
     except json.JSONDecodeError:
         return None
     return doc if _is_bun_doc(doc) else None
@@ -904,7 +967,7 @@ def _npm_members(doc: dict[str, Any]) -> list[str]:
 
 
 def _pnpm_members(docs: list[dict[str, Any]]) -> list[str]:
-    return [str(key) for doc in docs for key in doc.get("importers") or {}]
+    return [str(key) for doc in docs for key in doc.get(_pnpm_projects_key(doc)) or {}]
 
 
 def _yarn_members(doc: dict[str, Any]) -> list[str]:
@@ -938,7 +1001,8 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
     from the filename: JSON with an integer `lockfileVersion` is npm;
     TOML with `metadata.lock-version` is poetry; TOML with an integer root
     `version` is Cargo. YAML with pnpm's lock version and package or importer
-    structure is pnpm. JSON with both an integer `lockfileVersion` and
+    structure is pnpm, and so is JSON with a string `lockfileVersion`.
+    JSON with both an integer `lockfileVersion` and
     `workspaces`, with or without trailing commas, is Bun. All formats share the SBOM-sized cap.
     """
     return _read_lockfile(path, [])
@@ -951,7 +1015,7 @@ def _read_lockfile(path: str, members: list[str]) -> tuple[list[dict[str, Any]],
         doc = loads_json(data, "lockfile")
     except (json.JSONDecodeError, UnicodeDecodeError):
         doc = None
-    if isinstance(doc, dict) and not _is_bun_doc(doc):
+    if isinstance(doc, dict) and not _is_bun_doc(doc) and not _is_pnpm_json(doc):
         if isinstance(doc.get("lockfileVersion"), int):
             members += _npm_members(doc)
             return (*load_package_lock_doc(doc), "npm")
@@ -981,7 +1045,7 @@ def _read_lockfile(path: str, members: list[str]) -> tuple[list[dict[str, Any]],
         members += [str(key) for key in bun_doc["workspaces"]]
         deps = [_pinned_dep(package, ecosystem, version) for ecosystem, package, version in pins]
         return deps, skipped, "bun"
-    pnpm_docs = _parse_pnpm_yaml(text)
+    pnpm_docs = _parse_pnpm(text)
     if pnpm_docs is not None:
         pins, skipped = _pnpm_pins(pnpm_docs)
         members += _pnpm_members(pnpm_docs)
@@ -1092,7 +1156,7 @@ def lockfile_digests(path: str) -> LockedDigests:
         and not _is_bun_doc(doc)
     ):
         return _npm_digests(doc)
-    if isinstance(doc, dict) and is_pipfile_lock_doc(doc):
+    if isinstance(doc, dict) and is_pipfile_lock_doc(doc) and not _is_pnpm_json(doc):
         pins, _ = _read_pipfile_pins(doc)
         return {
             key: {"sha256": sorted(set(digests["sha256"]))}
@@ -1109,7 +1173,7 @@ def lockfile_digests(path: str) -> LockedDigests:
                 for key, value in pins.items()
                 if value["integrity"]
             }
-        pnpm_docs = _parse_pnpm_yaml(lock_text)
+        pnpm_docs = _parse_pnpm(lock_text)
         if pnpm_docs is not None:
             pins, _ = _pnpm_pins(pnpm_docs)
             return {
