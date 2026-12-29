@@ -665,6 +665,38 @@ class TestUnsupportedDependencyFiles:
         assert inspection.coverage == COVERAGE_COMPLETE
         assert sorted(d["package"] for d in inspection.dependencies) == ["pytest", "requests"]
 
+    def test_npm_shrinkwrap_repository_is_complete(self, monkeypatch):
+        blobs = {"npm-shrinkwrap.json": self._npm_lock("4.17.20")}
+        inspection = self._inspect(monkeypatch, ["package.json", *blobs], blobs=blobs)
+        assert inspection.coverage == COVERAGE_COMPLETE
+        assert [(d["package"], d["version"]) for d in inspection.dependencies] == [
+            ("lodash", "4.17.20")
+        ]
+
+    def test_both_npm_lockfiles_are_read(self, monkeypatch):
+        """npm 11 uses the shrinkwrap file, npm 12 the other: neither is left out."""
+        blobs = {
+            "npm-shrinkwrap.json": self._npm_lock("4.17.20"),
+            "package-lock.json": self._npm_lock("4.17.21"),
+        }
+        inspection = self._inspect(monkeypatch, ["package.json", *blobs], blobs=blobs)
+        assert inspection.coverage == COVERAGE_COMPLETE
+        assert sorted((d["version"], d["path"]) for d in inspection.dependencies) == [
+            ("4.17.20", "npm-shrinkwrap.json"),
+            ("4.17.21", "package-lock.json"),
+        ]
+
+    def test_an_unreadable_shrinkwrap_beside_a_good_lockfile_is_partial(self, monkeypatch):
+        blobs = {"npm-shrinkwrap.json": "{", "package-lock.json": self._npm_lock("4.17.21")}
+        inspection = self._inspect(monkeypatch, ["package.json", *blobs], blobs=blobs)
+        assert inspection.coverage == COVERAGE_PARTIAL
+        assert len(inspection.dependencies) == 1
+
+    @staticmethod
+    def _npm_lock(version):
+        packages = {"": {}, "node_modules/lodash": {"version": version}}
+        return json.dumps({"lockfileVersion": 3, "packages": packages})
+
     @pytest.mark.parametrize("paths", [["pnpm-lock.yaml"], ["package.json", "pnpm-lock.yaml"]])
     def test_pnpm_lock_repository_is_complete(self, monkeypatch, paths):
         lock = (

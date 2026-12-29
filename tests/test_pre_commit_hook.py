@@ -52,6 +52,7 @@ def test_the_entry_point_is_the_installed_cli():
         "services/api/uv.lock",
         "Pipfile.lock",
         "web/package-lock.json",
+        "web/npm-shrinkwrap.json",
         "pnpm-lock.yaml",
         "web/yarn.lock",
         "bun.lock",
@@ -74,6 +75,7 @@ def test_the_hook_selects_dependency_files(name):
         "pyproject.toml.bak",
         "my-poetry.lock",
         "my-yarn.lock",
+        "my-npm-shrinkwrap.json",
         "bun.lockb",  # binary; OpenPulse reads bun.lock
         "Pipfile",
         "pnpm-workspace.yaml",

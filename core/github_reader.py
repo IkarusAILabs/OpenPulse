@@ -112,6 +112,7 @@ SUPPORTED_MANIFESTS = {
 
 SUPPORTED_LOCKFILES = {
     "package-lock.json",
+    "npm-shrinkwrap.json",
     "poetry.lock",
     "Cargo.lock",
     "composer.lock",
@@ -123,6 +124,20 @@ SUPPORTED_LOCKFILES = {
     "yarn.lock",
     "bun.lock",
 }
+
+#: Each covers the ``package.json`` beside it. npm up to version 11 prefers
+#: ``npm-shrinkwrap.json`` to ``package-lock.json``; npm 12 reads only the latter.
+#: Which npm a project uses is not known here, so both are read.
+NODE_LOCKFILES = {
+    "package-lock.json",
+    "npm-shrinkwrap.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "bun.lock",
+}
+_NODE_LOCKFILE_LIST = (
+    "package-lock.json, npm-shrinkwrap.json, pnpm-lock.yaml, yarn.lock or bun.lock"
+)
 
 SUPPORTED_SBOMS = {
     "sbom.json",
@@ -599,10 +614,7 @@ def _unsupported_reason(path: str, node_lock_dirs: set[str]) -> str | None:
     if filename == "package.json":
         if directory in node_lock_dirs:
             return None
-        return (
-            f"{path}: {UNSUPPORTED_REASON} "
-            "(no package-lock.json, pnpm-lock.yaml, yarn.lock or bun.lock beside it)"
-        )
+        return f"{path}: {UNSUPPORTED_REASON} (no {_NODE_LOCKFILE_LIST} beside it)"
     return None
 
 
@@ -678,16 +690,10 @@ def discover_dependency_files(
     go_sums: list[str] = []
     limits: list[str] = []
     total_size = 0
-    npm_lock_dirs = {
+    node_lock_dirs = {
         e.get("path", "").rpartition("/")[0]
         for e in entries
-        if e.get("type") == "blob" and e.get("path", "").rpartition("/")[2] == "package-lock.json"
-    }
-    node_lock_dirs = npm_lock_dirs | {
-        e.get("path", "").rpartition("/")[0]
-        for e in entries
-        if e.get("type") == "blob"
-        and e.get("path", "").rpartition("/")[2] in {"pnpm-lock.yaml", "yarn.lock", "bun.lock"}
+        if e.get("type") == "blob" and e.get("path", "").rpartition("/")[2] in NODE_LOCKFILES
     }
     paired_lockfiles = {
         e.get("path", "")
@@ -822,7 +828,7 @@ def discovery_scope(
         "file_patterns": list(DISCOVERY_PATTERNS),
         "recognised_not_read": sorted(UNSUPPORTED_DEPENDENCY_FILES)
         + ["pylock.*.toml"]
-        + ["package.json (without package-lock.json, pnpm-lock.yaml, yarn.lock or bun.lock)"],
+        + [f"package.json (without {_NODE_LOCKFILE_LIST})"],
         "skipped_directories": skipped,
         "tree_entries": discovery.tree_entries,
         "limits": {

@@ -4,6 +4,12 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ## Unreleased
 
+### Added
+
+- **Repository inspection reads `npm-shrinkwrap.json`** ([#451](https://github.com/IkarusAILabs/OpenPulse/issues/451)), as it reads `package-lock.json`: its packages are checked, and it covers the `package.json` beside it and the workspace members it names. When both files exist, both are read, because npm 11 and earlier use `npm-shrinkwrap.json` and npm 12 ignores it. The pre-commit hook runs on it too.
+
+  **Upgrade note:** `check --github-repo` checks packages it did not check before in such repositories, so `--fail-on` can fail where it passed. Coverage can go from PARTIAL to COMPLETE.
+
 ## 0.27.2 — 2026-12-29
 
 A security release. `openpulse gate` passed two kinds of dependency file without reading their packages. No evidence-contract version change.
