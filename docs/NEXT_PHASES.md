@@ -6,6 +6,7 @@ Status words: DONE, ACTIVE, NEXT, LATER, BLOCKED (waiting on a decision).
 
 ## Where we are (verified against `main` @ `a461bc9`, 2026-10-28)
 
+- **Update 2026-12-29 (v0.27.2):** v0.27.2 stops `openpulse gate` from passing dependency files it did not read. Phase 16 is unchanged.
 - **Update 2026-12-28 (v0.27.1):** v0.27.1 closes gaps in the digest checks of `openpulse gate`. Phase 16 is unchanged.
 - **Update 2026-12-28 (v0.27.0):** v0.27.0 "Asked and Answered" stops an unqueried package from reading as evaluated (#444). Phase 16 is unchanged.
 - **Update 2026-12-28 (v0.26.0):** v0.26.0 "Version Ranges Decide" fixes package-only `AFFECTED` results caused by `GIT` ranges (#436). Phase 16 is unchanged.
