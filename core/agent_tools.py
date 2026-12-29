@@ -37,6 +37,7 @@ from typing import Any
 from urllib.parse import quote
 
 from collectors.errors import strip_unsafe
+from core.bounded_io import read_text
 from core.resources import data_path
 
 #: Curated events bundled with OpenPulse - the same default set as the
@@ -1509,6 +1510,31 @@ def _digest_integrity(
     return summary
 
 
+#: Names only a package manager's lockfile has. One that the lockfile reader
+#: refuses is unreadable: no other reader may accept it, as the image-list
+#: fallback did for a pnpm lockfile, which read as a file without packages.
+_LOCKFILE_NAME = re.compile(
+    r"package-lock\.json|npm-shrinkwrap\.json|pnpm-lock(\..+)?\.yaml|yarn\.lock|bun\.lock"
+    r"|poetry\.lock|uv\.lock|Pipfile\.lock|Cargo\.lock|composer\.lock|packages\.lock\.json",
+    re.IGNORECASE,
+)
+
+
+def _is_image_list(path: str) -> bool:
+    """False for a YAML file that is something other than a list of image refs."""
+    import yaml
+
+    from core.image_inventory import MAX_INVENTORY_BYTES
+
+    if not path.lower().endswith((".yaml", ".yml")):
+        return True
+    try:
+        doc = yaml.safe_load(read_text(path, MAX_INVENTORY_BYTES, "inventory"))
+    except (yaml.YAMLError, RecursionError):
+        return False
+    return not isinstance(doc, dict) or isinstance(doc.get("images"), list)
+
+
 def _read_dependency_file(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
     """Structural detection across the existing readers (no new parser)."""
     from core.image_inventory import read_image_inventory
@@ -1516,13 +1542,15 @@ def _read_dependency_file(path: str) -> tuple[list[dict[str, Any]], list[str], s
     from core.manifest_reader import read_manifest
     from core.sbom_reader import read_sbom, read_spdx
 
-    errors = []
-    for kind, reader in (
+    readers = [
         ("lockfile", read_lockfile),
         ("manifest", read_manifest),
         ("cyclonedx", read_sbom),
         ("spdx", read_spdx),
-    ):
+    ]
+    is_lockfile = _LOCKFILE_NAME.fullmatch(os.path.basename(path)) is not None
+    errors = []
+    for kind, reader in readers[:1] if is_lockfile else readers:
         try:
             out = reader(path)
         except (ValueError, KeyError, TypeError) as e:
@@ -1531,7 +1559,11 @@ def _read_dependency_file(path: str) -> tuple[list[dict[str, Any]], list[str], s
         deps, skipped = out[0], out[1]
         fmt = out[2] if len(out) > 2 else kind
         return deps, skipped, str(fmt)
-    if path.lower().endswith((".txt", ".yaml", ".yml")):
+    if (
+        not is_lockfile
+        and path.lower().endswith((".txt", ".yaml", ".yml"))
+        and _is_image_list(path)
+    ):
         deps, skipped = read_image_inventory(path)
         return deps, skipped, "images"
     raise ValueError(f"{path}: not a recognized dependency file ({'; '.join(errors)})")

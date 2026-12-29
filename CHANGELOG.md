@@ -4,6 +4,13 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ## Unreleased
 
+### Security
+
+- **`openpulse gate` no longer passes a requirements file with hashes unread.** A pin with `--hash` options, on one line or continued with a backslash (what `pip-compile --generate-hashes` writes), was listed as "not checked" and the gate passed, even for a blocklisted package. Requirement lines are now read the way pip reads them, in every command.
+- **`openpulse gate` refuses a lockfile it cannot read (exit 2).** A broken `pnpm-lock.yaml`, or one with an unsupported version, was read as a list of container images: no packages, so a pass. A file with a lockfile's name is now read only as a lockfile, and other YAML that is not an image list, such as a Compose file, is refused.
+
+  **Upgrade notes:** gates on hashed requirements files check those packages for the first time, so they can fail. A change from a lockfile OpenPulse cannot read to one it can fails too, because there is no readable base to compare with: gate that change once without a base.
+
 ### Added
 
 - **`pnpm-lock.yaml` version 13.0 is read**, the format newer pnpm releases can write: JSON with trailing commas, often after a YAML document for pnpm itself. OpenPulse refused the whole file with a message about a tab character. Its dependencies, workspace members and digests are now read, and `openpulse gate` checks those digests as it does for versions 6.0 and 9.0. A file that repeats a key, or gives one package two different `integrity` values, is refused.

@@ -23,7 +23,12 @@ from collectors.errors import as_error, redact
 from core.bounded_io import read_bytes
 from core.image_inventory import read_image_inventory
 from core.lockfile_reader import read_lockfile_members
-from core.manifest_reader import go_mod_gap, load_requirements_txt_doc, read_manifest
+from core.manifest_reader import (
+    go_mod_gap,
+    load_requirements_txt_doc,
+    read_manifest,
+    requirement_lines,
+)
 from core.sbom_reader import MAX_SBOM_BYTES, load_sbom_doc, load_spdx_doc
 
 GITHUB_API = "https://api.github.com"
@@ -549,8 +554,7 @@ def requirements_includes(content: str) -> list[str]:
     itself, or coverage is PARTIAL.
     """
     found = []
-    for raw in content.splitlines():
-        line = raw.split(" #", 1)[0].strip()
+    for _, line in requirement_lines(content):
         match = _INCLUDE.match(line)
         if match:
             found.append(match.group(1))
