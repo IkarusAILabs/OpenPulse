@@ -21,7 +21,7 @@ from importlib.metadata import version as _pkg_version
 DISTRIBUTION = "ikarus-openpulse"
 
 #: Used only when distribution metadata is unavailable (uninstalled source tree).
-FALLBACK_VERSION = "0.27.1"
+FALLBACK_VERSION = "0.27.2"
 
 
 def openpulse_version() -> str:

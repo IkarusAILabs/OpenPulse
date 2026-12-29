@@ -15,8 +15,8 @@ authors:
   - given-names: Mehmet
     family-names: Kış
     affiliation: "Ikarus AI Labs, Cambridge, United Kingdom"
-version: 0.27.1
-date-released: 2026-12-28
+version: 0.27.2
+date-released: 2026-12-29
 license: Apache-2.0
 repository-code: "https://github.com/IkarusAILabs/OpenPulse"
 url: "https://ikaruslabs.net/openpulse"

@@ -4,6 +4,12 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ## Unreleased
 
+## 0.27.2 — 2026-12-29
+
+A security release. `openpulse gate` passed two kinds of dependency file without reading their packages. No evidence-contract version change.
+
+**Who is affected:** anyone who gates requirements files with hashes, or `pnpm-lock.yaml` files that OpenPulse cannot read. A package on the policy's blocklist passed too. After upgrading, run the gate again on those files, without a base.
+
 ### Security
 
 - **`openpulse gate` no longer passes a requirements file with hashes unread.** A pin with `--hash` options, on one line or continued with a backslash (what `pip-compile --generate-hashes` writes), was listed as "not checked" and the gate passed, even for a blocklisted package. Requirement lines are now read the way pip reads them, in every command.
