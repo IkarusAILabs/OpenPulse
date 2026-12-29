@@ -538,8 +538,8 @@ holds inside a file: a manifest that declares dependencies but yields
 none must refuse or record skips, never return a silent empty set
 (the namespaced pom.xml regression, #112).
 
-Files OpenPulse recognises but cannot read, such as `bun.lockb` and
-`gradle.lockfile`, are listed as not inspected, so coverage is PARTIAL
+Files OpenPulse recognises but cannot read, such as `bun.lockb`,
+`pylock.toml` and `gradle.lockfile`, are listed as not inspected, so coverage is PARTIAL
 (v0.16.0 S1). A `Pipfile` is also listed unless a `Pipfile.lock` in the
 same directory covers it.
 Requirements variants (`requirements-*.txt`, `requirements_*.txt`,

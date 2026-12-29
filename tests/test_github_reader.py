@@ -634,6 +634,20 @@ class TestUnsupportedDependencyFiles:
         assert sorted(d["package"] for d in inspection.dependencies) == ["pytest", "requests"]
         assert inspection.dependencies[0]["inspection_coverage"] == COVERAGE_PARTIAL
 
+    @pytest.mark.parametrize("name", ["pylock.toml", "pylock.dev.toml"])
+    def test_a_pylock_is_reported_not_inspected(self, monkeypatch, name):
+        inspection = self._inspect(
+            monkeypatch,
+            ["requirements.txt", name],
+            blobs={"requirements.txt": "requests==2.32.0\n"},
+        )
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        assert any(
+            r.startswith(f"{name}: dependency file not supported")
+            for r in inspection.coverage_reasons
+        )
+
     def test_a_repo_whose_only_lockfile_is_uv_lock_is_complete(self, monkeypatch):
         with open("data/fixtures/lockfiles/uv.lock", encoding="utf-8") as f:
             lock = f.read()

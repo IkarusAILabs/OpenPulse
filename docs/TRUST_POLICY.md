@@ -237,7 +237,9 @@ A gate is only as good as the routes around it. Each route below is pinned by a 
 | Route | Covered? | How, or what to do instead |
 |---|---|---|
 | A dependency added only to the lockfile | Yes | `--lockfile` with `--base-lockfile` (the Action's `trust: pull-request`) checks every added or changed entry |
-| A lockfile hash edited in place (same name and version, another artifact) | Yes | `openpulse gate` checks the digests of every entry whose locked digests changed, whatever the policy says (v0.17.0). `check` and `attest` do with `--base-lockfile` when the policy prohibits `digest_mismatch` |
+| A lockfile hash edited in place (same name and version, another artifact) | Yes | `openpulse gate` checks the digests of every entry whose locked digests changed, whatever the policy says (v0.17.0), in every npm and PyPI lockfile it reads. `check` and `attest` do with `--base-lockfile` when the policy prohibits `digest_mismatch` |
+| A lockfile hash removed, with or without a version bump | Yes, in `openpulse gate` with a base | When the base lockfile has a digest for the package and the new one has none, the digest check could not run, so it fails the gate unless the policy says `unchecked: pass`. Moving from Yarn Classic to Berry removes every digest and fails the same way |
+| A new package added without a hash | No | The base says nothing about it, and some formats have none (Yarn Berry, packages bundled in an npm tarball). The other trust checks still apply. Install with a command that requires hashes |
 | A blocklisted name respelled (`Evil_Pkg` for `evil-pkg`) | Yes | PyPI names compare in normalized form |
 | An agent that ignores the MCP warning | Yes | CI evaluates the files again, with no model involved |
 | A pull request that weakens its own policy or private-name list | Yes, in the Action with `trust: pull-request` | The Action uses the **base branch's** `.openpulse/policy.yml` (or the `policy` path) and `.openpulse/private-packages.txt` when they exist. A policy the pull request adds is used as is. With `trust: off` or `all`, the policy comes from the checked-out tree: protect `.openpulse/` with CODEOWNERS |
@@ -245,7 +247,7 @@ A gate is only as good as the routes around it. Each route below is pinned by a 
 | An unpinned entry (`evil-pkg>=1.0`) | No | Unpinned entries are never guessed; the gate lists them as not checked. Pin dependencies, or gate on the lockfile |
 | A blocklist entry pinned to one version | No, by design | `PyPI:flask==3.0.0` matches that version only. Use `PyPI:flask` to block every version |
 | A source that does not answer (offline, rate-limited), or a spent lookup budget | Yes, in `openpulse gate` | A prohibited check that did not run fails the gate unless the policy says `unchecked: pass`. `check` and `attest` report the count without failing |
-| A malformed or unrecognised dependency file | Yes, in `openpulse gate` | Exit 2: a file the gate cannot read is never a pass |
+| A malformed or unrecognised dependency file | Yes, in `openpulse gate` | Exit 2: a file the gate cannot read is never a pass. `pylock.toml` (PEP 751) is not supported yet and is refused |
 | A dependency installed outside the files (`pip install x` in a build script) | No | The gate sees only its inputs. Install from the lockfile you gate, e.g. `pip install --require-hashes -r requirements.lock` |
 | `git commit --no-verify` (or a hook never installed) | Yes, in CI | The hook is a convenience, not a boundary: every hook can be skipped locally. The CI gate compares with the base branch, so the skipped commit's additions are still checked. Run it as a required status check |
 | A dependency file the hook's pattern does not name (`requirements/base.txt`, `constraints.txt`) | No, at commit | The hook selects `requirements*.txt` and the standard manifest and lockfile names. Widen it with `files:` in your `.pre-commit-config.yaml`, and list every file in the CI gate |

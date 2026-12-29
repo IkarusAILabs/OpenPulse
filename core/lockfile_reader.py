@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -147,6 +148,17 @@ def _has_poetry_lock_version(doc: dict[str, Any]) -> bool:
     """Poetry stores its marker in metadata; retain root-marker compatibility."""
     metadata = doc.get("metadata")
     return "lock-version" in doc or (isinstance(metadata, dict) and "lock-version" in metadata)
+
+
+def is_pylock_doc(doc: dict[str, Any]) -> bool:
+    """True for a pylock.toml (PEP 751).
+
+    Its root ``lock-version`` is also Poetry's old root marker, but its
+    packages are ``[[packages]]`` where Poetry writes ``[[package]]``, and it
+    requires ``created-by``. Read as Poetry it is a lock with no packages: an
+    empty result that every gate passes.
+    """
+    return "lock-version" in doc and ("packages" in doc or "created-by" in doc)
 
 
 def load_poetry_lock_doc(doc: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
@@ -928,6 +940,11 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
         toml_doc = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise ValueError(f"lockfile is neither npm JSON nor valid TOML: {e}") from None
+    if is_pylock_doc(toml_doc):
+        raise ValueError(
+            "pylock.toml (PEP 751) is not supported yet: none of its packages were read; "
+            "use the lockfile or requirements file it was exported from"
+        )
     if _has_poetry_lock_version(toml_doc):
         return (*load_poetry_lock_doc(toml_doc), "poetry")
     if is_uv_lock_doc(toml_doc):
@@ -943,9 +960,57 @@ def read_lockfile(path: str) -> tuple[list[dict[str, Any]], list[str], str]:
 #: (ecosystem, name, version) -> {"sha256": [...]} (PyPI) or {"integrity": [...]} (npm)
 LockedDigests = dict[tuple[str, str, str], dict[str, list[str]]]
 
+#: Formats, as ``read_lockfile`` names them, whose digests ``lockfile_digests``
+#: returns. Callers that check digests ask this set, so a new npm or PyPI
+#: reader cannot be read by the gate with its digests left unchecked
+#: (tests/test_gate_bypass.py sorts every format into this set or out of it).
+DIGEST_FORMATS = frozenset({"npm", "poetry", "uv", "pipfile", "pnpm", "yarn", "bun"})
+
+
+def _npm_v1_entries(node: dict[str, Any]) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Every (name, entry) of a v1 lock's nested ``dependencies``, iteratively."""
+    stack = [node]
+    while stack:
+        for name, entry in stack.pop().items():
+            if isinstance(entry, dict):
+                yield str(name), entry
+                if isinstance(entry.get("dependencies"), dict):
+                    stack.append(entry["dependencies"])
+
+
+def _npm_digests(doc: dict[str, Any]) -> LockedDigests:
+    """The ``integrity`` values of a package-lock.json, v1 to v3.
+
+    npm installs one package version at several paths, each with its own
+    ``integrity``: they are joined, so no copy hides another's. A copy without
+    one, beside copies that have one, adds an empty string: no usable digest,
+    but a difference from a base where every copy was hashed. Copies inside
+    another package's tarball (``inBundle``, v1 ``bundled``) never have one.
+    """
+    entries: list[tuple[str, dict[str, Any]]] = []
+    packages = doc.get("packages")
+    if isinstance(packages, dict):
+        entries = [
+            (_npm_package_name(str(key), entry), entry)
+            for key, entry in packages.items()
+            if "node_modules/" in str(key) and isinstance(entry, dict) and not entry.get("link")
+        ]
+    elif isinstance(doc.get("dependencies"), dict):
+        entries = list(_npm_v1_entries(doc["dependencies"]))
+    found: dict[tuple[str, str, str], set[str]] = {}
+    for name, entry in entries:
+        version, integrity = entry.get("version"), entry.get("integrity")
+        # A v1 version can be a git URL or an `npm:` alias: not a registry pin.
+        if not isinstance(version, str) or ":" in version:
+            continue
+        values = integrity.split() if isinstance(integrity, str) else []
+        if values or not (entry.get("inBundle") or entry.get("bundled")):
+            found.setdefault(("npm", name, version), set()).update(values or [""])
+    return {key: {"integrity": sorted(v)} for key, v in found.items() if v != {""}}
+
 
 def lockfile_digests(path: str) -> LockedDigests:
-    """The digests a poetry.lock or package-lock.json pins, per package (T-B4).
+    """The digests an npm or PyPI lockfile pins, per package (T-B4).
 
     Kept apart from ``read_lockfile`` on purpose: the dependency entries the
     verdict engine, contracts and ledger consume stay exactly as they were.
@@ -966,16 +1031,7 @@ def lockfile_digests(path: str) -> LockedDigests:
         and isinstance(doc.get("lockfileVersion"), int)
         and not _is_bun_doc(doc)
     ):
-        packages = doc.get("packages")
-        if isinstance(packages, dict):
-            for key, entry in packages.items():
-                if "node_modules/" not in str(key) or not isinstance(entry, dict):
-                    continue
-                version, integrity = entry.get("version"), entry.get("integrity")
-                if isinstance(version, str) and isinstance(integrity, str):
-                    name = _npm_package_name(str(key), entry)
-                    out[("npm", name, version)] = {"integrity": integrity.split()}
-        return out
+        return _npm_digests(doc)
     if isinstance(doc, dict) and is_pipfile_lock_doc(doc):
         pins, _ = _read_pipfile_pins(doc)
         return {
@@ -1021,7 +1077,8 @@ def lockfile_digests(path: str) -> LockedDigests:
                 continue
             hashes = _uv_sha256(entry)
             if isinstance(name, str) and isinstance(version, str) and hashes:
-                out[("PyPI", name, version)] = {"sha256": hashes}
+                known = out.get(("PyPI", name, version), {}).get("sha256", [])
+                out[("PyPI", name, version)] = {"sha256": sorted({*known, *hashes})}
         return out
     if not _has_poetry_lock_version(toml_doc):
         return out
@@ -1035,5 +1092,7 @@ def lockfile_digests(path: str) -> LockedDigests:
             if isinstance(f, dict) and str(f.get("hash", "")).startswith("sha256:")
         ]
         if isinstance(name, str) and isinstance(version, str) and hashes:
-            out[("PyPI", name, version)] = {"sha256": [h.split(":", 1)[1] for h in hashes]}
+            known = out.get(("PyPI", name, version), {}).get("sha256", [])
+            digests = {h.split(":", 1)[1] for h in hashes}
+            out[("PyPI", name, version)] = {"sha256": sorted({*known, *digests})}
     return out

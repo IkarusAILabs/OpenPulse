@@ -322,7 +322,9 @@ class Lookups:
         """Digest integrity record (T-B4), cached per session; NOT_PERFORMED never cached."""
         from core import digest_integrity
 
-        key = (ecosystem, name, version)
+        # The digests are part of the key: a hash edited during the session must
+        # not get the answer of the one it replaced.
+        key = (ecosystem, name, version, json.dumps(locked, sort_keys=True))
         hit = self._digests.get(key)
         now = time.monotonic()
         if hit is not None and now - hit[0] < self._ttl:
@@ -1278,6 +1280,8 @@ def check_dependency_file(
     checks, ``trust`` is None. ``private_names`` as in
     :func:`dependency_status`.
     """
+    from core.lockfile_reader import DIGEST_FORMATS
+
     evaluation = Evaluation(
         mode, as_of=as_of, max_evidence_age_days=max_evidence_age_days, today=today
     )
@@ -1334,7 +1338,7 @@ def check_dependency_file(
     flagged = [r for r in results if r["verdict"]["affected"] or r["causes"]]
     integrity = (
         _digest_integrity(path, deps, lookups if live else None)
-        if kind in ("npm", "poetry")
+        if kind in DIGEST_FORMATS
         else None
     )
     return {

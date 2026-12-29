@@ -138,12 +138,16 @@ SUPPORTED_INVENTORIES = {
 UNSUPPORTED_DEPENDENCY_FILES = {
     "Pipfile",
     "bun.lockb",
+    "pylock.toml",
     "gradle.lockfile",
     "environment.yml",
     "environment.yaml",
     "setup.py",
     "setup.cfg",
 }
+
+#: PEP 751's named variant: ``pylock.<name>.toml``.
+_NAMED_PYLOCK = re.compile(r"pylock\.[^.]+\.toml")
 
 UNSUPPORTED_REASON = "dependency file not supported; its dependencies were not inspected"
 
@@ -605,7 +609,7 @@ def _unsupported_reason(path: str, node_lock_dirs: set[str]) -> str | None:
     (v0.18.0 S2) and never reach here.
     """
     directory, _, filename = path.rpartition("/")
-    if filename in UNSUPPORTED_DEPENDENCY_FILES:
+    if filename in UNSUPPORTED_DEPENDENCY_FILES or _NAMED_PYLOCK.fullmatch(filename):
         return f"{path}: {UNSUPPORTED_REASON}"
     if filename == "package.json":
         if directory in node_lock_dirs:
@@ -823,6 +827,7 @@ def discovery_scope(
         "commit": commit,
         "file_patterns": list(DISCOVERY_PATTERNS),
         "recognised_not_read": sorted(UNSUPPORTED_DEPENDENCY_FILES)
+        + ["pylock.*.toml"]
         + ["package.json (without package-lock.json, pnpm-lock.yaml, yarn.lock or bun.lock)"],
         "skipped_directories": skipped,
         "tree_entries": discovery.tree_entries,

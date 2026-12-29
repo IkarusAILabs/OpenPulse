@@ -2,7 +2,21 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
-## Unreleased
+## 0.27.1 — 2026-12-28
+
+A security release. `openpulse gate` passed lockfile changes that its documentation says it stops. No evidence-contract version change.
+
+**Who is affected:** anyone who relies on `openpulse gate`, the pre-commit hook or the Action's `gate` input to catch changed lockfile hashes. The uv, Pipfile, pnpm and Yarn gap is in 0.25.0 to 0.27.0 (earlier releases did not read those formats, so nothing in them was checked); the others are older. After upgrading, run the gate once without `--base-ref` on the lockfiles you already merged. Known-malicious, blocklist and the other trust checks did run on these lockfiles, except on a `pylock.toml`.
+
+### Security
+
+- **`openpulse gate` checks the digests of every npm and PyPI lockfile it reads.** Only `package-lock.json` and `poetry.lock` were checked. A hash edited in a `uv.lock`, `Pipfile.lock`, `pnpm-lock.yaml` or `yarn.lock` passed the gate, although the documentation says every changed hash is checked. The MCP tool `check_dependency_file` left out the same digests. `check` and `attest` with `--lockfile` did check them.
+- **A hash removed from a lockfile fails the gate.** With a base to compare (`--base-ref` or `--base`), a package whose hash the base has and the new file does not, at the same version or at a new one, is reported as `unchecked digest_mismatch`. It passed before. Packages that never had a hash still pass, and so does a new package without one.
+- **Every copy of a package in `package-lock.json` is checked, and v1 lockfiles are too.** When npm installs one version at several paths, only the last copy's hash was compared, so an edited hash in another copy passed. Hashes in `lockfileVersion: 1` files were not compared at all. `check` and `attest` had both gaps as well.
+- **The MCP server compares a hash that changed during a session again,** instead of repeating the answer for the one it replaced.
+- **A `pylock.toml` (PEP 751) is refused, no longer read as an empty Poetry lock.** Its `lock-version` was taken for Poetry's, so the file read as having no packages and passed the gate, even with a blocklisted package in it. `gate` now exits 2, and repository inspection reports the file as not inspected (PARTIAL).
+
+  **Upgrade note:** `openpulse gate` can now fail on a lockfile that passed before. Each changed digest is one registry request, and a registry that does not answer fails the gate unless the policy says `unchecked: pass`. Moving from Yarn Classic to Berry removes every hash OpenPulse can check, so that one change fails the gate: review it, and use `unchecked: pass` for it.
 
 ### Added
 
