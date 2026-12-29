@@ -4,12 +4,20 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ## Unreleased
 
+### Added
+
+- **pnpm, Bun and Yarn Berry monorepos can inspect COMPLETE** ([#457](https://github.com/IkarusAILabs/OpenPulse/issues/457)). `check --github-repo` counts the `package.json` of a workspace member as covered when a lockfile that was read names its directory, as it already did for npm. A member the lockfile does not name still makes coverage PARTIAL, and so does every member under Yarn v1, whose lockfile names none.
+
+  **Upgrade note:** coverage of such repositories can go from PARTIAL to COMPLETE, so `--fail-on-partial` can pass where it failed. The dependencies that are checked do not change.
+
 ### Fixed
 
 - **A `go.sum` no longer makes every Go repository PARTIAL** ([#454](https://github.com/IkarusAILabs/OpenPulse/issues/454)). OpenPulse tried to read it as a TOML lockfile and failed. `check --github-repo` now counts it as covered by the `go.mod` beside it when that has `go 1.17` or later, which lists indirect modules too. Coverage stays PARTIAL, with a clear reason, when the `go` line is older or missing, when a `replace` names another module, or when there is no `go.mod` beside it. No line of `go.sum` is read as a dependency.
 - **A command given a `go.sum` as a lockfile points to `go.mod`** instead of showing a TOML error.
 
   **Upgrade note:** coverage of many Go repositories goes from PARTIAL to COMPLETE, so `--fail-on-partial` can pass where it failed. The dependencies that are checked do not change.
+
+- **A `package-lock.json` that cannot be read no longer covers its workspace members.** Coverage was PARTIAL already, but the members were not listed as not inspected.
 
 ## 0.27.1 — 2026-12-28
 

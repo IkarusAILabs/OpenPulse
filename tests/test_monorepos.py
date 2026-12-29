@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from core import github_reader
 from core.github_reader import COVERAGE_COMPLETE, COVERAGE_PARTIAL, inspect_github_repo
 
@@ -109,6 +111,146 @@ def test_malformed_pnpm_workspace_lock_keeps_coverage_partial(monkeypatch):
         reason.startswith("packages/api/package.json: dependency file not supported")
         for reason in inspection.coverage_reasons
     )
+
+
+# ---------------------------------------------------------------------------
+# Members named by a pnpm, Bun or Yarn Berry lockfile (#457)
+# ---------------------------------------------------------------------------
+
+
+def _pnpm(*members: str) -> str:
+    importers = "".join(f"  '{m}':\n    dependencies: {{}}\n" for m in (".", *members))
+    return (
+        f"lockfileVersion: '9.0'\nimporters:\n{importers}packages:\n"
+        "  is-number@7.0.0:\n    resolution: {integrity: sha512-digest}\n"
+    )
+
+
+def _bun(*members: str) -> str:
+    workspaces = "".join(f'"{m}": {{"name": "x"}},' for m in ("", *members))
+    return (
+        f'{{"lockfileVersion": 1, "workspaces": {{{workspaces}}}, '
+        '"packages": {"is-number": ["is-number@7.0.0", "", {}, "sha512-digest"],}}'
+    )
+
+
+def _berry(*members: str) -> str:
+    entries = "".join(
+        f'"x{i}@workspace:*, x{i}@workspace:{m}":\n  version: 0.0.0-use.local\n'
+        f'  resolution: "x{i}@workspace:{m}"\n  linkType: soft\n\n'
+        for i, m in enumerate((".", *members))
+    )
+    return (
+        f"__metadata:\n  version: 8\n\n{entries}"
+        '"is-number@npm:^7.0.0":\n  version: 7.0.0\n  resolution: "is-number@npm:7.0.0"\n'
+    )
+
+
+def _npm(*members: str) -> str:
+    packages = {m: {"name": "x"} for m in ("", *members)}
+    packages["node_modules/is-number"] = {"version": "7.0.0"}
+    return json.dumps({"lockfileVersion": 3, "packages": packages})
+
+
+FORMATS = pytest.mark.parametrize(
+    ("name", "lock"),
+    [
+        ("package-lock.json", _npm),
+        ("pnpm-lock.yaml", _pnpm),
+        ("bun.lock", _bun),
+        ("yarn.lock", _berry),
+    ],
+)
+
+
+def _uncovered(inspection):
+    return [r.partition(":")[0] for r in inspection.coverage_reasons]
+
+
+@FORMATS
+def test_members_the_lockfile_names_are_covered(monkeypatch, name, lock):
+    inspection = _inspect(
+        monkeypatch,
+        {
+            "package.json": "{}",
+            name: lock("packages/api", "apps/@scope/web"),
+            "packages/api/package.json": "{}",
+            "apps/@scope/web/package.json": "{}",
+        },
+    )
+
+    assert inspection.coverage == COVERAGE_COMPLETE, inspection.coverage_reasons
+    assert _found(inspection) == [("is-number", "7.0.0", name)]
+
+
+@FORMATS
+@pytest.mark.parametrize(
+    "members",
+    [
+        (),
+        ("packages/api",),
+        ("packages/*",),
+        ("packages",),
+        ("../packages/web",),
+        ("/packages/web",),
+    ],
+)
+def test_a_member_the_lockfile_does_not_name_is_not_covered(monkeypatch, name, lock, members):
+    inspection = _inspect(
+        monkeypatch,
+        {"package.json": "{}", name: lock(*members), "packages/web/package.json": "{}"},
+    )
+
+    assert inspection.coverage == COVERAGE_PARTIAL
+    assert _uncovered(inspection) == ["packages/web/package.json"]
+
+
+@FORMATS
+def test_members_are_relative_to_their_lockfile(monkeypatch, name, lock):
+    inspection = _inspect(
+        monkeypatch,
+        {
+            f"web/{name}": lock("packages/api", "../shared", "../../outside"),
+            "web/packages/api/package.json": "{}",
+            "shared/package.json": "{}",
+            "packages/api/package.json": "{}",
+            "outside/package.json": "{}",
+        },
+    )
+
+    assert _uncovered(inspection) == ["packages/api/package.json", "outside/package.json"]
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("package-lock.json", _npm("packages/api").replace("3", '"3"', 1)),
+        ("pnpm-lock.yaml", _pnpm("packages/api").replace("9.0", "5.4")),
+        ("pnpm-lock.yaml", _pnpm("packages/api") + "  broken: [\n"),
+        ("bun.lock", _bun("packages/api").replace('Version": 1', 'Version": 9')),
+        ("yarn.lock", _berry("packages/api") + "broken: [\n"),
+    ],
+)
+def test_a_lockfile_that_is_refused_covers_nothing(monkeypatch, name, text):
+    inspection = _inspect(
+        monkeypatch, {"package.json": "{}", name: text, "packages/api/package.json": "{}"}
+    )
+
+    assert inspection.coverage == COVERAGE_PARTIAL
+    assert _uncovered(inspection) == [name, "packages/api/package.json"]
+
+
+def test_yarn_v1_names_no_members(monkeypatch):
+    lock = (
+        '# yarn lockfile v1\n\nis-number@^7.0.0:\n  version "7.0.0"\n  resolved '
+        '"https://registry.yarnpkg.com/is-number/-/is-number-7.0.0.tgz#abc"\n'
+    )
+    inspection = _inspect(
+        monkeypatch,
+        {"package.json": "{}", "yarn.lock": lock, "packages/api/package.json": "{}"},
+    )
+
+    assert _uncovered(inspection) == ["packages/api/package.json"]
 
 
 # ---------------------------------------------------------------------------

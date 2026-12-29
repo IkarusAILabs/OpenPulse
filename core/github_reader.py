@@ -22,7 +22,7 @@ import httpx
 from collectors.errors import as_error, redact
 from core.bounded_io import read_bytes
 from core.image_inventory import read_image_inventory
-from core.lockfile_reader import read_lockfile
+from core.lockfile_reader import read_lockfile_members
 from core.manifest_reader import go_mod_gap, load_requirements_txt_doc, read_manifest
 from core.sbom_reader import MAX_SBOM_BYTES, load_sbom_doc, load_spdx_doc
 
@@ -557,35 +557,16 @@ def requirements_includes(content: str) -> list[str]:
     return found
 
 
-def npm_workspace_members(content: str) -> list[str]:
-    """Directories a package-lock.json records as its workspace members
-    (``packages`` keys outside ``node_modules``), relative to the lockfile."""
-    try:
-        doc = json.loads(content)
-    except ValueError:
-        return []
-    packages = doc.get("packages") if isinstance(doc, dict) else None
-    if not isinstance(packages, dict):
-        return []
-    return sorted(
-        str(key)
-        for key in packages
-        if key and "node_modules/" not in str(key) and not str(key).startswith("node_modules")
-    )
-
-
-def _covered_by_workspace(path: str, files: list[dict[str, Any]]) -> bool:
-    """True when an ancestor directory's package-lock.json that was read lists
-    this package.json's directory as a workspace member."""
+def _workspace_members(files: list[dict[str, Any]]) -> set[str]:
+    """Repository directories that the lockfiles read in this run name as their
+    workspace members. A path that leaves the repository matches no directory."""
     import posixpath
 
-    member = posixpath.dirname(path)
-    for file_info in files:
-        lock_dir = posixpath.dirname(file_info["path"])
-        for relative in file_info.get("npm_workspaces") or []:
-            if posixpath.normpath(posixpath.join(lock_dir, relative)) == member:
-                return True
-    return False
+    return {
+        posixpath.normpath(posixpath.join(posixpath.dirname(file_info["path"]), member))
+        for file_info in files
+        for member in file_info.get("workspace_members") or []
+    }
 
 
 def _include_target(path: str, target: str) -> str | None:
@@ -648,8 +629,8 @@ class _Discovery:
     #: skipped directory name -> files under it that were not looked at
     skipped_dirs: dict[str, int] = field(default_factory=dict)
     limits_reached: list[str] = field(default_factory=list)
-    #: (path, reason) of package.json files with no package-lock.json beside
-    #: them: covered if an ancestor's lockfile lists them as workspace members.
+    #: (path, reason) of package.json files with no lockfile beside them:
+    #: covered if a lockfile that was read names them as workspace members.
     pending_package_json: list[tuple[str, str]] = field(default_factory=list)
     #: go.sum paths. They are never read: each is covered by the go.mod beside
     #: it when that lists every module version the build uses.
@@ -736,8 +717,8 @@ def discover_dependency_files(
         if not is_supported:
             reason = _unsupported_reason(path, node_lock_dirs)
             if reason is not None and filename == "package.json":
-                # Possibly an npm workspace member, read through an ancestor's
-                # package-lock.json (S5): decided once the lockfiles are read.
+                # Possibly a workspace member, read through the lockfile that
+                # names it (S5): decided once the lockfiles are read.
                 pending_package_json.append((path, reason))
             elif reason is not None:
                 skip_reasons.append(reason)
@@ -880,8 +861,6 @@ def parse_dependency_file(
         file_info["includes"] = requirements_includes(content or "")
     if path.rpartition("/")[2] == "go.mod":
         file_info["go_mod_gap"] = go_mod_gap(content or "")
-    if path.rpartition("/")[2] == "package-lock.json":
-        file_info["npm_workspaces"] = npm_workspace_members(content or "")
 
     try:
         if file_type == "requirements":
@@ -895,7 +874,8 @@ def parse_dependency_file(
             deps.extend(parsed_deps)
             skipped.extend([f"{path}: {s}" for s in parsed_skipped])
         elif file_type == "lockfile":
-            parsed_deps, parsed_skipped, _ = read_lockfile_from_content(content, path)
+            parsed_deps, parsed_skipped, _, members = read_lockfile_from_content(content, path)
+            file_info["workspace_members"] = members
             deps.extend(parsed_deps)
             skipped.extend([f"{path}: {s}" for s in parsed_skipped])
         elif file_type == "sbom":
@@ -951,7 +931,7 @@ def read_manifest_from_content(
 
 def read_lockfile_from_content(
     content: str, path: str
-) -> tuple[list[dict[str, Any]], list[str], str]:
+) -> tuple[list[dict[str, Any]], list[str], str, list[str]]:
     """Read lockfile from content string (reuses lockfile_reader logic)."""
     import os
     import tempfile
@@ -963,7 +943,7 @@ def read_lockfile_from_content(
         f.write(content)
         tmp_path = f.name
     try:
-        return read_lockfile(tmp_path)
+        return read_lockfile_members(tmp_path)
     finally:
         try:
             os.unlink(tmp_path)
@@ -973,7 +953,6 @@ def read_lockfile_from_content(
 
 def _parse_sbom_json(content: str, label: str) -> Any:
     """Size-bounded JSON parse - the same cap the on-disk SBOM readers apply."""
-    import json
 
     size = len(content.encode("utf-8"))
     if size > MAX_SBOM_BYTES:
@@ -1149,8 +1128,9 @@ def inspect_github_repo(
 
     # A package.json with no lockfile beside it is read through the lockfile
     # of the workspace that lists it (S5); anything else was not inspected.
+    members = _workspace_members(discovery.files)
     for path, reason in discovery.pending_package_json:
-        if not _covered_by_workspace(path, discovery.files):
+        if path.rpartition("/")[0] not in members:
             coverage_reasons.append(reason)
     coverage_reasons.extend(_go_sum_reasons(discovery))
 
