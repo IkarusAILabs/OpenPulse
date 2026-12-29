@@ -214,15 +214,21 @@ def test_a_version_13_package_without_integrity_is_still_a_dependency(tmp_path):
             _edited('"sha512-BBBB",', '"sha512-BBBB", "resolution": {"integrity": "sha512-X"},'),
             "two different integrity values",
         ),
-        ('{"lockfileVersion": "13.0", "packages": ' + "[" * 100_000, "nests too deeply"),
     ],
-    ids=["version", "syntax", "repeated-key", "two-integrities", "nesting"],
+    ids=["version", "syntax", "repeated-key", "two-integrities"],
 )
 def test_a_version_13_file_that_cannot_be_trusted_is_refused(tmp_path, text, message):
     path = _write(tmp_path, text)
     with pytest.raises(ValueError, match=message):
         read_lockfile(path)
     assert lockfile_digests(path) == {}
+
+
+def test_a_version_13_file_that_nests_too_deeply_is_refused(tmp_path):
+    path = _write(tmp_path, '{"lockfileVersion": "13.0", "packages": ' + "[" * 100_000)
+    for read in (read_lockfile, lockfile_digests):
+        with pytest.raises(ValueError, match="nests too deeply"):
+            read(path)
 
 
 def test_fields_of_another_format_do_not_hide_version_13_digests(tmp_path):
