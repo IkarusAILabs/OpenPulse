@@ -10,6 +10,10 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
   **Upgrade note:** `check --github-repo` checks packages it did not check before in such repositories, so `--fail-on` can fail where it passed. Coverage can go from PARTIAL to COMPLETE.
 
+### Fixed
+
+- **`openpulse gate` lists every entry it did not check in a requirements file without any `==` pin.** In such a file, ranges (`some-package>=1.0`), URL and Git requirements and pip options were left out of the "not checked" list and the receipt, so a file with nothing else printed only "passed (0 dependencies, 0 checked)". A file with at least one pin already listed them. Exit codes do not change: entries that are not exactly pinned are listed and never fail the gate, not even for a blocklisted name ([bypass routes](docs/TRUST_POLICY.md#bypass-routes)).
+
 ## 0.27.2 — 2026-12-29
 
 A security release. `openpulse gate` passed two kinds of dependency file without reading their packages. No evidence-contract version change.

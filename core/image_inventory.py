@@ -116,9 +116,11 @@ def read_image_inventory(path: str) -> tuple[list[dict[str, Any]], list[str]]:
     """
     text = read_text(path, MAX_INVENTORY_BYTES, source_label(path))
     # YAML list/mapping vs plain line format: a leading `- ` item or
-    # a mapping key is YAML; anything else is treated as line format.
+    # a mapping key is YAML; anything else is treated as line format. A pip
+    # option (`-r base.txt`) is not an item: YAML would fold its line and the
+    # next into one entry.
     stripped = text.strip()
-    if stripped.startswith("-") or stripped.startswith("images:") or "\nimages:" in text:
+    if re.match(r"-(\s|--|$)", stripped) or stripped.startswith("images:") or "\nimages:" in text:
         try:
             import yaml
 

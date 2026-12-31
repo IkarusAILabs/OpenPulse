@@ -217,6 +217,41 @@ def test_entries_that_are_not_exact_pins_are_listed_not_silently_skipped(repo, m
     assert "not checked" in result.output and "evilpkg" in result.output
 
 
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "evilpkg>=1.0",
+        "evilpkg ~= 1.0",
+        "evilpkg @ https://example.invalid/evilpkg-1.0-py3-none-any.whl",
+        "git+https://example.invalid/evilpkg.git",
+        "--extra-index-url https://example.invalid/simple",
+        "-r base.txt",
+    ],
+)
+@pytest.mark.parametrize("others", ["", "requests\n"], ids=["alone", "with-a-bare-name"])
+def test_a_file_without_any_pin_lists_every_entry(repo, entry, others):
+    """Without a pin the file reads as an image list, whose refused lines were dropped."""
+    (repo / "requirements.txt").write_text(f"{entry}\n{others}", encoding="utf-8")
+    policy = _policy(repo, {"version": 1, "blocklist": ["PyPI:evilpkg"]})
+    receipt = repo / "receipt.json"
+    result = _gate("requirements.txt", "--policy", policy, "--receipt", str(receipt))
+    assert result.exit_code == 0, result.output  # listed only: unpinned entries never fail it
+    count = 1 + others.count("\n")
+    assert f"{count} entr{'y' if count == 1 else 'ies'} not checked" in result.output
+    assert f"`{entry}`: not an exactly pinned package" in result.output
+    assert all(f"`{name}`: not an exactly" in result.output for name in others.split())
+    items = json.loads(receipt.read_text(encoding="utf-8"))["insufficient"]
+    assert [item["reason"] for item in items] == ["entry_unpinned"] * count
+
+
+def test_an_image_list_entry_without_a_name_keeps_its_reason(repo):
+    (repo / "images.yaml").write_text("- nginx:1.25\n- 7\n", encoding="utf-8")
+    policy = _policy(repo, {"version": 1, "blocklist": ["PyPI:evilpkg"]})
+    result = _gate("images.yaml", "--policy", policy)
+    assert "2 entries not checked" in result.output
+    assert "entry #2: entry must be a string" in result.output
+
+
 # ---------------------------------------------------------------------------
 # A prohibited check that did not run never passes the gate
 # ---------------------------------------------------------------------------
