@@ -1382,8 +1382,14 @@ def gate_command(
             entry["status"] = "gated"
             if kind == "images":
                 # The image-list fallback: no exact pins, so no package to check.
-                # A requirements file of unpinned names lands here too.
-                skipped = [f"`{d['ref']}`: not an exactly pinned package" for d in deps]
+                # A requirements file without a pin lands here too, so the lines
+                # that reader refused (a range, a URL) are listed as well.
+                skipped = [
+                    f"`{label}`: not an exactly pinned package" if label else message
+                    for message in skipped
+                    for label in [_skipped_label(message, "")]
+                ]
+                skipped += [f"`{d['ref']}`: not an exactly pinned package" for d in deps]
                 deps = []
             insufficient.extend(
                 _outcome.item(_outcome.ENTRY_UNPINNED, _skipped_label(message, entry["path"]))
