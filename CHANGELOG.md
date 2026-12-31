@@ -12,6 +12,8 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ### Fixed
 
+- **`NOTICE` names the source and licence of the prevalence study's data.** The `.jsonl` files in `papers/prevalence/data/` contain ecosyste.ms data, which is under CC BY-SA 4.0, and nothing said so.
+
 - **`openpulse gate` lists every entry it did not check in a requirements file without any `==` pin.** In such a file, ranges (`some-package>=1.0`), URL and Git requirements and pip options were left out of the "not checked" list and the receipt, so a file with nothing else printed only "passed (0 dependencies, 0 checked)". A file with at least one pin already listed them. Exit codes do not change: entries that are not exactly pinned are listed and never fail the gate, not even for a blocklisted name ([bypass routes](docs/TRUST_POLICY.md#bypass-routes)).
 
 - **The September to December 2026 reports are corrected.** They said that active support had ended for release lines that are still supported, such as React 19 and Vue 3.5, because of the misreading fixed in v0.25.0 ([#409](https://github.com/IkarusAILabs/OpenPulse/pull/409)). 4 to 6 false findings were removed from each monthly briefing, and the totals were corrected: December had 12 material changes, not 17. Each edition starts with a dated note that names the wrong lines.

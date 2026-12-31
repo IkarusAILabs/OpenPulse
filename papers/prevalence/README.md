@@ -34,6 +34,14 @@ Target venue: *Empirical Software Engineering* (research article).
 | Ratings (§6) | items fixed (`data/rating/items.jsonl`: Task A 208, Task B 97 matched + 100 unmatched; a 40% subsample for an independent rater, amendment 1); packets built; rating not started. Needs one rater who is not the author; the two raters settle disagreements by discussion (amendment 2) |
 | Paper results | done from the frozen run via `paper/tables.py` → `paper/results.tex` (checked in CI); validation ratings and Discussion still open |
 
+## Data licence
+
+The `.jsonl` files in `data/` contain data from
+[ecosyste.ms](https://packages.ecosyste.ms/) and are shared under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), not under the
+project's Apache licence. [`NOTICE`](../../NOTICE) says what we changed. If you
+reuse them, credit ecosyste.ms and keep the same licence.
+
 ## Running
 
 Python 3.11+, no dependencies. GitHub requests use `GITHUB_TOKEN`, or
