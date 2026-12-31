@@ -16,10 +16,10 @@
     }
   },
   "counts": {
-    "narrated_findings": 896,
+    "narrated_findings": 891,
     "historical_findings": 854,
     "by_status": {
-      "ACTIVE": 14,
+      "ACTIVE": 9,
       "EXPIRED": 854,
       "UPCOMING": 23,
       "NEW": 5
@@ -27,9 +27,15 @@
     "by_category": {
       "Distribution": 2,
       "Security": 796,
-      "Lifecycle": 96,
+      "Lifecycle": 91,
       "Repository": 2
     }
   },
-  "report_date": "2026-11-01"
+  "report_date": "2026-11-01",
+  "corrections": [
+    {
+      "date": "2026-12-31",
+      "summary": "5 false \"ended active support\" findings removed; material changes 16 -> 11"
+    }
+  ]
 }

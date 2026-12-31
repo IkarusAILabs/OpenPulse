@@ -13,18 +13,24 @@
     "sweep_included": true
   },
   "counts": {
-    "narrated_findings": 260,
+    "narrated_findings": 256,
     "historical_findings": 227,
     "by_status": {
       "EXPIRED": 227,
       "UPCOMING": 21,
-      "ACTIVE": 11,
+      "ACTIVE": 7,
       "NEW": 1
     },
     "by_category": {
       "Security": 167,
-      "Lifecycle": 93
+      "Lifecycle": 89
     }
   },
-  "report_date": "2026-10-02"
+  "report_date": "2026-10-02",
+  "corrections": [
+    {
+      "date": "2026-12-31",
+      "summary": "4 false \"ended active support\" findings removed; material changes 12 -> 8"
+    }
+  ]
 }

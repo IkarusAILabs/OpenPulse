@@ -14,10 +14,10 @@
     "source_errors": {}
   },
   "counts": {
-    "narrated_findings": 903,
+    "narrated_findings": 898,
     "historical_findings": 863,
     "by_status": {
-      "ACTIVE": 17,
+      "ACTIVE": 12,
       "EXPIRED": 863,
       "UPCOMING": 22,
       "NEW": 1
@@ -25,10 +25,16 @@
     "by_category": {
       "Distribution": 2,
       "Security": 796,
-      "Lifecycle": 101,
+      "Lifecycle": 96,
       "Repository": 3,
       "License": 1
     }
   },
-  "report_date": "2026-12-06"
+  "report_date": "2026-12-06",
+  "corrections": [
+    {
+      "date": "2026-12-31",
+      "summary": "5 false \"ended active support\" findings removed; material changes 17 -> 12"
+    }
+  ]
 }

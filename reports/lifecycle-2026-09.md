@@ -1,5 +1,7 @@
 # OpenPulse lifecycle coverage — 2026-09
 
+> **Correction, 2026-12-31.** This edition wrongly said that active support had ended for React 19. OpenPulse misread `support: true` from endoflife.date, which means that active support continues (fixed in v0.25.0, [#409](https://github.com/IkarusAILabs/OpenPulse/pull/409)). Nothing else changed.
+
 Checked 100 catalog projects live (endoflife.date + GitHub metadata, Change Analyst rules).
 
 ACTION 57 · REVIEW 1 · OK 1 · NO-DATA 41
@@ -78,7 +80,7 @@ NO-DATA means absent from endoflife.date (full 478-product index checked) — an
 | junit | NO-DATA | not on endoflife.date |
 | ansible | ACTION | ansible 13 is end-of-life; ansible 12 is end-of-life; ansible 11 is end-of-life |
 | k9s | NO-DATA | not on endoflife.date |
-| react | REVIEW | react 19 ended active support; react 18 ended active support; react 17 ended active support |
+| react | REVIEW | react 18 ended active support; react 17 ended active support; react 16 ended active support |
 | vue | ACTION | vue 3.4 is end-of-life; vue 3.3 is end-of-life; vue 2.7 is end-of-life |
 | angular | ACTION | angular 19 is end-of-life; angular 18 is end-of-life; angular 17 is end-of-life |
 | webpack | NO-DATA | not on endoflife.date |
