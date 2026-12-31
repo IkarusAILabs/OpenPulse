@@ -2,20 +2,22 @@
 
 ## November 2026
 
-In November 2026, OpenPulse identified 16 material upstream changes worth a software team's attention, including 9 non-lifecycle discoveries no lifecycle database records. Every item below names its evidence, its scope, and when it matters — and none of it speaks about your environment without a watchlist to prove it.
+> **Correction, 2026-12-31.** This edition wrongly said that active support had ended for Airflow 3.3, Gradle 9, Grafana 13.3, MySQL 26.10, React 19, Redis 8.10, Traefik 3.7, Vue 3.5, and ZooKeeper 3.8 and 3.9. OpenPulse misread `support: true` from endoflife.date, which means that active support continues (fixed in v0.25.0, [#409](https://github.com/IkarusAILabs/OpenPulse/pull/409)). 5 findings and the wrong versions in other findings were removed, and the totals corrected: 11 material changes, not 16. The wrong lines were found by comparing the edition with the endoflife.date data of its report date. Nothing else changed.
+
+In November 2026, OpenPulse identified 11 material upstream changes worth a software team's attention, including 9 non-lifecycle discoveries no lifecycle database records. Every item below names its evidence, its scope, and when it matters — and none of it speaks about your environment without a watchlist to prove it.
 
 _Public report findings describe OSS ecosystem changes. They are not assertions that a particular user's environment is affected._
 
 ## Executive Summary
 
-OpenPulse detected 16 material upstream changes across 107 monitored projects in 2026-11. That includes 9 non-lifecycle discoveries — changes no lifecycle database records. 1 change requires attention now; no upcoming changes carry warning windows.
+OpenPulse detected 11 material upstream changes across 107 monitored projects in 2026-11. That includes 9 non-lifecycle discoveries — changes no lifecycle database records. 1 change requires attention now; no upcoming changes carry warning windows.
 
 - Projects monitored: 107
-- Material changes (action + review): 16
+- Material changes (action + review): 11
 - Changes requiring attention: 1
 - Upcoming changes with warning: 0
 - Non-lifecycle discoveries: 9
-- Evidence confidence: 0 CONFIRMED, 0 CORROBORATED, 41 EMERGING, 1 UNVERIFIED
+- Evidence confidence: 0 CONFIRMED, 0 CORROBORATED, 36 EMERGING, 1 UNVERIFIED
 - Background findings (effective over 12 months ago): 63
 - Data gaps: 15 projects with no signals, 1225 records held back
 - What remains uncertain: 0 findings carry unknown dates, 1225 records were held back for weak evidence
@@ -323,7 +325,7 @@ No upcoming changes with trustworthy dates this month.
 | Category | Changes | Requiring attention |
 |---|---|---|
 | Security | 5 | 0 |
-| Lifecycle | 33 | 1 |
+| Lifecycle | 28 | 1 |
 | Distribution | 2 | 0 |
 | Repository | 2 | 0 |
 | Support | 0 | 0 |
@@ -335,7 +337,7 @@ No upcoming changes with trustworthy dates this month.
 
 - CONFIRMED (0): official announcement from the source itself.
 - CORROBORATED (0): confirmed by 2+ independent source families.
-- EMERGING (41): single credible source.
+- EMERGING (36): single credible source.
 - UNVERIFIED (1): weak or unconfirmed signal — never action-framed.
 
 ## What OpenPulse Watches
@@ -355,7 +357,7 @@ This month the report answers it with the findings below — detected upstream c
 ### Upstream Change Detection
 
 - Security (5): e.g. **timescaledb** — CVE-2026-70634 [AFFECTS_PACKAGE] tracked by nvd
-- Lifecycle (33): e.g. **jaeger** — jaeger 1 is end-of-life
+- Lifecycle (28): e.g. **jaeger** — jaeger 1 is end-of-life
 - Distribution (2): e.g. **bitnami** — bitnami mainline is latest-only; versioned tags live in bitnamilegacy
 - Repository (2): e.g. **minio** — minio/minio is archived on GitHub
 
@@ -371,9 +373,9 @@ docker.io/bitnami/redis is not docker.io/redis: namespace-aware resolution keeps
 ### Evidence-backed Intelligence
 
 - Confirmation level: strongest finding this month is EMERGING; full breakdown in Evidence Quality. No opaque risk scores.
-- 4 independent source families across 57 supporting references.
-- Scope established for 34/42 findings.
-- Effective date known for 33/42 findings.
+- 4 independent source families across 52 supporting references.
+- Scope established for 29/37 findings.
+- Effective date known for 28/37 findings.
 
 ### Early Warning
 
@@ -1219,7 +1221,7 @@ Dependency-aware impact requires a user's watchlist, inventory, or equivalent de
 - **gradle** — CVE-2019-16370 [AFFECTS_PACKAGE] tracked by nvd
   Status: EXPIRED · Announced: 2019-09-16 · Effective: Unknown
   Note: AFFECTS_PACKAGE from security correlation; placement follows analyst impact
-- **gradle** — gradle lifecycle: ended active support (9, 8)
+- **gradle** — gradle 8 ended active support
   Status: EXPIRED · Announced: Unknown · Effective: 2025-07-31
   Note: active support ended: review support posture
 - **gradle** — gradle lifecycle: reached end-of-life (7, 6, 5, 4, 3, 2, 1)
@@ -2494,7 +2496,7 @@ Dependency-aware impact requires a user's watchlist, inventory, or equivalent de
 - **react** — CVE-2018-6341 [AFFECTS_PACKAGE] tracked by nvd
   Status: EXPIRED · Announced: 2018-12-31 · Effective: Unknown
   Note: AFFECTS_PACKAGE from security correlation; placement follows analyst impact
-- **react** — react lifecycle: ended active support (19, 18, 17, 16, 15)
+- **react** — react lifecycle: ended active support (18, 17, 16, 15)
   Status: EXPIRED · Announced: Unknown · Effective: 2020-10-14
   Note: active support ended: review support posture
 - **redis** — CVE-2013-7458 [AFFECTS_PACKAGE] tracked by nvd
@@ -2518,7 +2520,7 @@ Dependency-aware impact requires a user's watchlist, inventory, or equivalent de
 - **redis** — CVE-2018-12453 [AFFECTS_PACKAGE] tracked by nvd
   Status: EXPIRED · Announced: 2018-06-16 · Effective: Unknown
   Note: AFFECTS_PACKAGE from security correlation; placement follows analyst impact
-- **redis** — redis lifecycle: ended active support (8.10, 8.8, 8.6, 8.4, 8.2, 8.0, 7.4, 7.2, 6.2)
+- **redis** — redis lifecycle: ended active support (8.8, 8.6, 8.4, 8.2, 8.0, 7.4, 7.2, 6.2)
   Status: EXPIRED · Announced: Unknown · Effective: 2022-04-27
   Note: active support ended: review support posture
 - **redis** — redis lifecycle: reached end-of-life (7.0, 6.0, 5.0)
@@ -2977,30 +2979,6 @@ Dependency-aware impact requires a user's watchlist, inventory, or equivalent de
 
 ### B. All current findings
 
-#### airflow
-
-### **airflow** — apache-airflow 3.3 ended active support
-
-Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
-
-Scope: `3.3`
-
-Announcement: Unknown
-
-Effective: Unknown
-
-First detected by OpenPulse: Unknown
-
-Last verified: 2026-11-01
-
-Status: ACTIVE
-
-Why it matters: active support ended: review support posture
-
-Investigate: Track the affected versions in your inventory; schedule migration planning.
-
-Source: https://endoflife.date/apache-airflow
-
 #### bitnami
 
 ### **bitnami** — bitnami mainline is latest-only; versioned tags live in bitnamilegacy
@@ -3185,11 +3163,11 @@ Source: https://endoflife.date/envoy
 
 #### grafana
 
-### **grafana** — grafana lifecycle: ended active support (13.3, 13.2, 13.1, 13.0, 12.4)
+### **grafana** — grafana lifecycle: ended active support (13.2, 13.1, 13.0, 12.4)
 
 Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
 
-Scope: `13.3`, `13.2`, `13.1`, `13.0`, `12.4`
+Scope: `13.2`, `13.1`, `13.0`, `12.4`
 
 Announcement: Unknown
 
@@ -3372,30 +3350,6 @@ Why it matters: archived upstream is a project-level change, not proof any deplo
 Investigate: Review in the next planning cycle.
 
 Source: https://github.com/minio/minio
-
-#### mysql
-
-### **mysql** — mysql 26.10 ended active support
-
-Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
-
-Scope: `26.10`
-
-Announcement: Unknown
-
-Effective: Unknown
-
-First detected by OpenPulse: Unknown
-
-Last verified: 2026-11-01
-
-Status: ACTIVE
-
-Why it matters: active support ended: review support posture
-
-Investigate: Track the affected versions in your inventory; schedule migration planning.
-
-Source: https://endoflife.date/mysql
 
 #### nodejs
 
@@ -3744,30 +3698,6 @@ Evidence:
 - https://github.com/timescale/timescaledb/pull/10360
 - https://www.vulncheck.com/advisories/timescaledb-out-of-bounds-read-dos-via-bulk-dictionary-decompression-negative-index
 
-#### traefik
-
-### **traefik** — traefik 3.7 ended active support
-
-Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
-
-Scope: `3.7`
-
-Announcement: Unknown
-
-Effective: Unknown
-
-First detected by OpenPulse: Unknown
-
-Last verified: 2026-11-01
-
-Status: ACTIVE
-
-Why it matters: active support ended: review support posture
-
-Investigate: Track the affected versions in your inventory; schedule migration planning.
-
-Source: https://endoflife.date/traefik
-
 #### vitess
 
 ### **vitess** — vitess lifecycle: approaching end-of-life (24, 23)
@@ -3852,30 +3782,6 @@ Evidence:
 - https://github.com/vitessio/vitess/commit/657662e78bde1c82df680e9cc43a686d619f8094
 - https://github.com/vitessio/vitess/commit/d929225a450027406687d27af8dca45620945ceb
 - https://github.com/vitessio/vitess/security/advisories/GHSA-mhc4-g3wh-cw7m
-
-#### zookeeper
-
-### **zookeeper** — zookeeper lifecycle: ended active support (3.9, 3.8)
-
-Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
-
-Scope: `3.9`, `3.8`
-
-Announcement: Unknown
-
-Effective: Unknown
-
-First detected by OpenPulse: Unknown
-
-Last verified: 2026-11-01
-
-Status: ACTIVE
-
-Why it matters: active support ended: review support posture
-
-Investigate: Track the affected versions in your inventory; schedule migration planning.
-
-Source: https://endoflife.date/zookeeper
 
 #### angular
 
@@ -3972,28 +3878,6 @@ Investigate: Note the upcoming date; confirm you have migration runway.
 Source: https://endoflife.date/opentofu
 
 #### vue
-
-### **vue** — vue 3.5 ended active support
-
-Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
-
-Scope: `3.5`
-
-Announcement: Unknown
-
-Effective: Unknown
-
-First detected by OpenPulse: Unknown
-
-Last verified: 2026-11-01
-
-Status: ACTIVE
-
-Why it matters: active support ended: review support posture
-
-Investigate: Track the affected versions in your inventory; schedule migration planning.
-
-Source: https://endoflife.date/vue
 
 ### C. Source references
 

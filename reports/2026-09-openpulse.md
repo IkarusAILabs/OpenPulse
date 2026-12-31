@@ -1,8 +1,10 @@
 # OpenPulse — 2026-09
 
+> **Correction, 2026-12-31.** This edition wrongly said that active support had ended for Airflow 3.3, Gradle 9, Grafana 13.2, React 19, Redis 8.10, Traefik 3.7, Vue 3.5, and ZooKeeper 3.8 and 3.9. OpenPulse misread `support: true` from endoflife.date, which means that active support continues (fixed in v0.25.0, [#409](https://github.com/IkarusAILabs/OpenPulse/pull/409)). 6 findings and the wrong versions in 2 others were removed, and the totals corrected: 52 events, not 58. The wrong lines were found by comparing the edition with the endoflife.date data of its report date. Nothing else changed.
+
 100 projects monitored
 
-58 significant events
+52 significant events
 
 _158 related-but-unconfirmed records held back (see `openpulse analyze` for the full stream)._
 
@@ -43,12 +45,6 @@ Evidence: change
 ### airflow
 
 Pulse: lifecycle action
-
-🟠 **[EOS]** apache-airflow 3.3 ended active support (_analyst=change, suggested impact=REVIEW_)
-Active support for cycle 3.3 ended (date not published); only security fixes, if any.
-
-Evidence: change
-- https://endoflife.date/apache-airflow
 
 🔴 **[EOL]** apache-airflow 3.2 is end-of-life (_analyst=change, suggested impact=ACTION_)
 Cycle 3.2 reached EOL on 2026-07-06; no further fixes. Plan upgrade or extended support.
@@ -148,10 +144,10 @@ Evidence: change
 
 Pulse: lifecycle action
 
-🟠 **[EOS]** grafana lifecycle: ended active support (13.2, 13.1) (_analyst=event-correlation, suggested impact=REVIEW_)
-2 cycles share one lifecycle story; strongest signal kept at REVIEW.
+🟠 **[EOS]** grafana 13.1 ended active support (_analyst=change, suggested impact=REVIEW_)
+Active support for cycle 13.1 ended on 2026-08-18; only security fixes, if any.
 
-Evidence: event-correlation
+Evidence: change
 - https://endoflife.date/grafana
 
 🟠 **[EOL]** grafana lifecycle: approaching end-of-life (13.1, 13.0) (_analyst=event-correlation, suggested impact=REVIEW_)
@@ -350,12 +346,6 @@ Evidence: change
 
 Pulse: lifecycle action
 
-🟠 **[EOS]** traefik 3.7 ended active support (_analyst=change, suggested impact=REVIEW_)
-Active support for cycle 3.7 ended (date not published); only security fixes, if any.
-
-Evidence: change
-- https://endoflife.date/traefik
-
 🔴 **[EOL]** traefik lifecycle: reached end-of-life (3.6, 2.11) (_analyst=event-correlation, suggested impact=ACTION_)
 2 cycles share one lifecycle story; strongest signal kept at ACTION.
 
@@ -366,19 +356,13 @@ Evidence: event-correlation
 
 Pulse: lifecycle action
 
-🟠 **[EOS]** vue 3.5 ended active support (_analyst=change, suggested impact=REVIEW_)
-Active support for cycle 3.5 ended (date not published); only security fixes, if any.
-
-Evidence: change
-- https://endoflife.date/vue
-
 🔴 **[EOL]** vue 1 is end-of-life (_analyst=change, suggested impact=ACTION_)
 Cycle 1 reached EOL (date not published); no further fixes. Plan upgrade or extended support.
 
 Evidence: change
 - https://endoflife.date/vue
 
-## 🟠 Changes to watch (14)
+## 🟠 Changes to watch (11)
 
 ### angular
 
@@ -409,16 +393,6 @@ Active support for cycle 6.0 ended on 2026-08-04; only security fixes, if any.
 
 Evidence: change
 - https://endoflife.date/django
-
-### gradle
-
-Pulse: lifecycle action
-
-🟠 **[EOS]** gradle 9 ended active support (_analyst=change, suggested impact=REVIEW_)
-Active support for cycle 9 ended (date not published); only security fixes, if any.
-
-Evidence: change
-- https://endoflife.date/gradle
 
 ### haproxy
 
@@ -466,24 +440,14 @@ Cycle 14 ends in 45 days. Start migration planning now.
 Evidence: change
 - https://endoflife.date/postgresql
 
-### react
-
-Pulse: lifecycle review
-
-🟠 **[EOS]** react 19 ended active support (_analyst=change, suggested impact=REVIEW_)
-Active support for cycle 19 ended (date not published); only security fixes, if any.
-
-Evidence: change
-- https://endoflife.date/react
-
 ### redis
 
 Pulse: lifecycle action
 
-🟠 **[EOS]** redis lifecycle: ended active support (8.10, 8.8) (_analyst=event-correlation, suggested impact=REVIEW_)
-2 cycles share one lifecycle story; strongest signal kept at REVIEW.
+🟠 **[EOS]** redis 8.8 ended active support (_analyst=change, suggested impact=REVIEW_)
+Active support for cycle 8.8 ended on 2026-07-29; only security fixes, if any.
 
-Evidence: event-correlation
+Evidence: change
 - https://endoflife.date/redis
 
 🟠 **[EOL]** redis 8.0 EOL approaching (2026-12-01) (_analyst=change, suggested impact=REVIEW_)
@@ -521,16 +485,6 @@ Cycle 23 ends in 37 days. Start migration planning now.
 
 Evidence: change
 - https://endoflife.date/vitess
-
-### zookeeper
-
-Pulse: lifecycle action
-
-🟠 **[EOS]** zookeeper lifecycle: ended active support (3.9, 3.8) (_analyst=event-correlation, suggested impact=REVIEW_)
-2 cycles share one lifecycle story; strongest signal kept at REVIEW.
-
-Evidence: event-correlation
-- https://endoflife.date/zookeeper
 
 ## Notes
 

@@ -6,6 +6,7 @@ Status words: DONE, ACTIVE, NEXT, LATER, BLOCKED (waiting on a decision).
 
 ## Where we are (verified against `main` @ `a461bc9`, 2026-10-28)
 
+- **Update 2026-12-31 (A7):** the September to December 2026 reports are corrected in `reports/`; the site is not yet. In Phase 16, A1, A2, A5 and A6's code still wait on decisions 7, 3, 23 and 24.
 - **Update 2026-12-29 (v0.27.2):** v0.27.2 stops `openpulse gate` from passing dependency files it did not read. Phase 16 is unchanged.
 - **Update 2026-12-28 (v0.27.1):** v0.27.1 closes gaps in the digest checks of `openpulse gate`. Phase 16 is unchanged.
 - **Update 2026-12-28 (v0.27.0):** v0.27.0 "Asked and Answered" stops an unqueried package from reading as evaluated (#444). Phase 16 is unchanged.
@@ -419,7 +420,7 @@ Goal: put what already ships in front of users, and connect OpenPulse's dependen
 | A4 | **Insufficient-evidence outcome (design note).** How `gate`, `check --policy` and `attest --policy` report "could not establish" as its own outcome next to pass and violation, without changing today's fail-closed default or exit codes for existing users | S | decision 21 | DONE, released in v0.23.0 (2026-12-07; #374-#377): `docs/INSUFFICIENT_EVIDENCE.md`. No MCP field: agents get the outcome through A3's change-evidence document (`policy` block, v0.24.0) |
 | A5 | **Upstream change ledger as a dataset.** Export the evidence-gated non-lifecycle events behind the monthly reports as a dated, versioned dataset with a data card, alongside `reports/` | M | decision 23 | NEXT (waits on decision 23) |
 | A6 | **SBOM lifecycle fields (design note).** Which CycloneDX/SPDX fields carry support level and end-of-support date, and how `UNKNOWN` is represented. No compliance claim | S | — | DONE (design note), merged 2026-12-12 (#402, #404): `docs/SBOM_LIFECYCLE_FIELDS.md`; implementation (annotate-sbom) waits for approval of the note |
-| A7 | **Correct the December 2026 reports.** Regenerate `reports/lifecycle-2026-12.md` and `reports/2026-12-openpulse.md` (and the site) with #409, with a dated correction note naming the lines that were wrongly listed as support ended | S | #409 | NEXT |
+| A7 | **Correct the December 2026 reports.** Regenerate `reports/lifecycle-2026-12.md` and `reports/2026-12-openpulse.md` (and the site) with #409, with a dated correction note naming the lines that were wrongly listed as support ended | S | #409 | DONE in this repository, 2026-12-31. The September, October and November editions had the same error and are corrected too. The source data of the runs was not kept, so the wrong lines were found from the public Git history of endoflife.date at each report date. The site still needs the same corrections |
 
 Held until a design partner asks: hosted M6 surfaces (dashboards, hosted notifications, portfolio monitoring), new trust indicators outside the registered track T study, and new lockfile ecosystems (#153).
 
@@ -504,4 +505,4 @@ These compete for reviewer time, not for the same files:
 
 ## Kickoff prompt for the next session
 
-> Work in the OpenPulse repo. Read `docs/NEXT_PHASES.md` (Phase 16 and the open decisions), `docs/ROADMAP.md` ("2027 direction") and `CHANGELOG.md` (`Unreleased`). Do A7 first: regenerate the December 2026 reports with the #409 fix and add a dated correction note. Ask me for decisions 7, 3, 23, 24 and 25 before acting on them, and don't publish to PyPI, the Marketplace or the website without my go-ahead. Review contributor PRs under the "Rules for every phase", and keep the frozen evaluation unchanged.
+> Work in the OpenPulse repo. Read `docs/NEXT_PHASES.md` (Phase 16 and the open decisions), `docs/ROADMAP.md` ("2027 direction") and `CHANGELOG.md` (`Unreleased`). A7 is done here; the site still needs the same corrections. Ask me for decisions 7, 3, 23, 24 and 25 before acting on them, and don't publish to PyPI, the Marketplace or the website without my go-ahead. Review contributor PRs under the "Rules for every phase", and keep the frozen evaluation unchanged.

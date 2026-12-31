@@ -2,20 +2,22 @@
 
 ## October 2026
 
-In October 2026, OpenPulse identified 12 material upstream changes worth a software team's attention, including 1 non-lifecycle discoveries no lifecycle database records. Every item below names its evidence, its scope, and when it matters — and none of it speaks about your environment without a watchlist to prove it.
+> **Correction, 2026-12-31.** This edition wrongly said that active support had ended for Airflow 3.3, Gradle 9, Grafana 13.2, React 19, Redis 8.10, Traefik 3.7, Vue 3.5, and ZooKeeper 3.8 and 3.9. OpenPulse misread `support: true` from endoflife.date, which means that active support continues (fixed in v0.25.0, [#409](https://github.com/IkarusAILabs/OpenPulse/pull/409)). 4 findings and the wrong versions in other findings were removed, and the totals corrected: 8 material changes, not 12. The wrong lines were found by comparing the edition with the endoflife.date data of its report date. Nothing else changed.
+
+In October 2026, OpenPulse identified 8 material upstream changes worth a software team's attention, including 1 non-lifecycle discoveries no lifecycle database records. Every item below names its evidence, its scope, and when it matters — and none of it speaks about your environment without a watchlist to prove it.
 
 _Public report findings describe OSS ecosystem changes. They are not assertions that a particular customer's environment is affected._
 
 ## Executive Summary
 
-OpenPulse detected 12 material upstream changes across 100 monitored projects in 2026-10. That includes 1 non-lifecycle discovery — changes no lifecycle database records. 1 change requires attention now; no upcoming changes carry warning windows.
+OpenPulse detected 8 material upstream changes across 100 monitored projects in 2026-10. That includes 1 non-lifecycle discovery — changes no lifecycle database records. 1 change requires attention now; no upcoming changes carry warning windows.
 
 - Projects monitored: 100
-- Material changes (action + review): 12
+- Material changes (action + review): 8
 - Changes requiring attention: 1
 - Upcoming changes with warning: 0
 - Non-lifecycle discoveries: 1
-- Evidence confidence: 0 CONFIRMED, 0 CORROBORATED, 33 EMERGING, 0 UNVERIFIED
+- Evidence confidence: 0 CONFIRMED, 0 CORROBORATED, 29 EMERGING, 0 UNVERIFIED
 - Background findings (effective over 12 months ago): 61
 - Data gaps: 37 projects with no signals, 512 records held back
 - What remains uncertain: 0 finding carriess unknown dates, 512 records were held back for weak evidence
@@ -73,29 +75,7 @@ Investigate: Check whether you run the affected versions (`openpulse check --wat
 
 Source: https://endoflife.date/jaeger
 
-### 3. **airflow** — apache-airflow 3.3 ended active support
-
-Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
-
-Scope: `3.3`
-
-Announcement: Unknown
-
-Effective: Unknown
-
-First detected by OpenPulse: Unknown
-
-Last verified: 2026-10-02
-
-Status: ACTIVE
-
-Why it matters: active support ended: review support posture
-
-Investigate: Track the affected versions in your inventory; schedule migration planning.
-
-Source: https://endoflife.date/apache-airflow
-
-### 4. **angular** — angular lifecycle: ended active support (21, 20)
+### 3. **angular** — angular lifecycle: ended active support (21, 20)
 
 Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
 
@@ -117,7 +97,7 @@ Investigate: Track the affected versions in your inventory; schedule migration p
 
 Source: https://endoflife.date/angular
 
-### 5. **containerd** — containerd 2.0 ended active support
+### 4. **containerd** — containerd 2.0 ended active support
 
 Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
 
@@ -139,7 +119,7 @@ Investigate: Track the affected versions in your inventory; schedule migration p
 
 Source: https://endoflife.date/containerd
 
-### 6. **django** — django lifecycle: ended active support (6.0, 5.2)
+### 5. **django** — django lifecycle: ended active support (6.0, 5.2)
 
 Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
 
@@ -161,11 +141,11 @@ Investigate: Track the affected versions in your inventory; schedule migration p
 
 Source: https://endoflife.date/django
 
-### 7. **grafana** — grafana lifecycle: ended active support (13.2, 13.1, 13.0, 12.4)
+### 6. **grafana** — grafana lifecycle: ended active support (13.1, 13.0, 12.4)
 
 Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
 
-Scope: `13.2`, `13.1`, `13.0`, `12.4`
+Scope: `13.1`, `13.0`, `12.4`
 
 Announcement: Unknown
 
@@ -183,7 +163,7 @@ Investigate: Track the affected versions in your inventory; schedule migration p
 
 Source: https://endoflife.date/grafana
 
-### 8. **kubernetes** — kubernetes 1.34 ended active support
+### 7. **kubernetes** — kubernetes 1.34 ended active support
 
 Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
 
@@ -205,7 +185,7 @@ Investigate: Track the affected versions in your inventory; schedule migration p
 
 Source: https://endoflife.date/kubernetes
 
-### 9. **nodejs** — nodejs 22 ended active support
+### 8. **nodejs** — nodejs 22 ended active support
 
 Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
 
@@ -227,28 +207,6 @@ Investigate: Track the affected versions in your inventory; schedule migration p
 
 Source: https://endoflife.date/nodejs
 
-### 10. **traefik** — traefik 3.7 ended active support
-
-Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
-
-Scope: `3.7`
-
-Announcement: Unknown
-
-Effective: Unknown
-
-First detected by OpenPulse: Unknown
-
-Last verified: 2026-10-02
-
-Status: ACTIVE
-
-Why it matters: active support ended: review support posture
-
-Investigate: Track the affected versions in your inventory; schedule migration planning.
-
-Source: https://endoflife.date/traefik
-
 ## Changes Requiring Attention
 
 - **jaeger** — jaeger 1 is end-of-life
@@ -263,7 +221,7 @@ No upcoming changes with trustworthy dates this month.
 | Category | Changes | Requiring attention |
 |---|---|---|
 | Security | 1 | 0 |
-| Lifecycle | 32 | 1 |
+| Lifecycle | 28 | 1 |
 | Distribution | 0 | 0 |
 | Repository | 0 | 0 |
 | Support | 0 | 0 |
@@ -275,7 +233,7 @@ No upcoming changes with trustworthy dates this month.
 
 - CONFIRMED (0): official announcement from the source itself.
 - CORROBORATED (0): confirmed by 2+ independent source families.
-- EMERGING (33): single credible source.
+- EMERGING (29): single credible source.
 - UNVERIFIED (0): weak or unconfirmed signal — never action-framed.
 
 ## What OpenPulse Watches
@@ -295,7 +253,7 @@ This month the report answers it with the findings below — detected upstream c
 ### Upstream Change Detection
 
 - Security (1): e.g. **cert-manager** — CVE-2026-62290 [AFFECTS_PACKAGE] tracked by nvd
-- Lifecycle (32): e.g. **jaeger** — jaeger 1 is end-of-life
+- Lifecycle (28): e.g. **jaeger** — jaeger 1 is end-of-life
 
 ### Dependency Attribution
 
@@ -304,9 +262,9 @@ This month the report answers it with the findings below — detected upstream c
 ### Evidence-backed Intelligence
 
 - Confirmation level: strongest finding this month is EMERGING; full breakdown in Evidence Quality. No opaque risk scores.
-- 2 independent source families across 39 supporting references.
-- Scope established for 32/33 findings.
-- Effective date known for 32/33 findings.
+- 2 independent source families across 35 supporting references.
+- Scope established for 28/29 findings.
+- Effective date known for 28/29 findings.
 
 ### Early Warning
 
@@ -491,7 +449,7 @@ Dependency-aware impact requires a customer watchlist, inventory, or equivalent 
 - **go** — go lifecycle: reached end-of-life (1.25, 1.24, 1.23, 1.22, 1.21, 1.20, 1.19, 1.18, 1.17, 1.16, 1.15, 1.14, 1.13, 1.12, 1.11, 1.10)
   Status: EXPIRED · Announced: Unknown · Effective: 2019-02-25
   Note: EOL effective for scoped versions ['1.25', '1.24', '1.23', '1.22', '1.21', '1.20', '1.19', '1.18', '1.17', '1.16', '1.15', '1.14', '1.13', '1.12', '1.11', '1.10']: evidence and scope justify action-oriented framing (applies only if you run these versions)
-- **gradle** — gradle lifecycle: ended active support (9, 8)
+- **gradle** — gradle 8 ended active support
   Status: EXPIRED · Announced: Unknown · Effective: 2025-07-31
   Note: active support ended: review support posture
 - **gradle** — gradle lifecycle: reached end-of-life (7, 6, 5, 4, 3, 2, 1)
@@ -860,7 +818,7 @@ Dependency-aware impact requires a customer watchlist, inventory, or equivalent 
 - **rabbitmq** — rabbitmq lifecycle: reached end-of-life (4.2, 4.1, 4.0, 3.13, 3.12, 3.11, 3.10, 3.9, 3.8, 3.7, 3.6, 3.5, 3.4, 3.3, 3.2, 3.1, 3.0)
   Status: EXPIRED · Announced: Unknown · Effective: 2013-11-30
   Note: EOL effective for scoped versions ['4.2', '4.1', '4.0', '3.13', '3.12', '3.11', '3.10', '3.9', '3.8', '3.7', '3.6', '3.5', '3.4', '3.3', '3.2', '3.1', '3.0']: evidence and scope justify action-oriented framing (applies only if you run these versions)
-- **react** — react lifecycle: ended active support (19, 18, 17, 16, 15)
+- **react** — react lifecycle: ended active support (18, 17, 16, 15)
   Status: EXPIRED · Announced: Unknown · Effective: 2020-10-14
   Note: active support ended: review support posture
 - **redis** — CVE-2013-7458 [AFFECTS_PACKAGE] tracked by nvd
@@ -884,7 +842,7 @@ Dependency-aware impact requires a customer watchlist, inventory, or equivalent 
 - **redis** — CVE-2018-12453 [AFFECTS_PACKAGE] tracked by nvd
   Status: EXPIRED · Announced: 2018-06-16 · Effective: Unknown
   Note: AFFECTS_PACKAGE from security correlation; placement follows analyst impact
-- **redis** — redis lifecycle: ended active support (8.10, 8.8, 8.6, 8.4, 8.2, 8.0, 7.4, 7.2, 6.2)
+- **redis** — redis lifecycle: ended active support (8.8, 8.6, 8.4, 8.2, 8.0, 7.4, 7.2, 6.2)
   Status: EXPIRED · Announced: Unknown · Effective: 2022-04-27
   Note: active support ended: review support posture
 - **redis** — redis lifecycle: reached end-of-life (7.0, 6.0, 5.0)
@@ -1013,30 +971,6 @@ Dependency-aware impact requires a customer watchlist, inventory, or equivalent 
 
 ### B. All current findings
 
-#### airflow
-
-### **airflow** — apache-airflow 3.3 ended active support
-
-Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
-
-Scope: `3.3`
-
-Announcement: Unknown
-
-Effective: Unknown
-
-First detected by OpenPulse: Unknown
-
-Last verified: 2026-10-02
-
-Status: ACTIVE
-
-Why it matters: active support ended: review support posture
-
-Investigate: Track the affected versions in your inventory; schedule migration planning.
-
-Source: https://endoflife.date/apache-airflow
-
 #### cert-manager
 
 ### **cert-manager** — CVE-2026-62290 [AFFECTS_PACKAGE] tracked by nvd
@@ -1072,11 +1006,11 @@ Evidence:
 
 #### grafana
 
-### **grafana** — grafana lifecycle: ended active support (13.2, 13.1, 13.0, 12.4)
+### **grafana** — grafana lifecycle: ended active support (13.1, 13.0, 12.4)
 
 Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
 
-Scope: `13.2`, `13.1`, `13.0`, `12.4`
+Scope: `13.1`, `13.0`, `12.4`
 
 Announcement: Unknown
 
@@ -1710,30 +1644,6 @@ Investigate: Note the upcoming date; confirm you have migration runway.
 
 Source: https://endoflife.date/apache-spark
 
-#### traefik
-
-### **traefik** — traefik 3.7 ended active support
-
-Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
-
-Scope: `3.7`
-
-Announcement: Unknown
-
-Effective: Unknown
-
-First detected by OpenPulse: Unknown
-
-Last verified: 2026-10-02
-
-Status: ACTIVE
-
-Why it matters: active support ended: review support posture
-
-Investigate: Track the affected versions in your inventory; schedule migration planning.
-
-Source: https://endoflife.date/traefik
-
 #### vitess
 
 ### **vitess** — vitess 23 EOL approaching (2026-11-04)
@@ -1758,53 +1668,7 @@ Investigate: Note the upcoming date; confirm you have migration runway.
 
 Source: https://endoflife.date/vitess
 
-#### vue
-
-### **vue** — vue 3.5 ended active support
-
-Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
-
-Scope: `3.5`
-
-Announcement: Unknown
-
-Effective: Unknown
-
-First detected by OpenPulse: Unknown
-
-Last verified: 2026-10-02
-
-Status: ACTIVE
-
-Why it matters: active support ended: review support posture
-
-Investigate: Track the affected versions in your inventory; schedule migration planning.
-
-Source: https://endoflife.date/vue
-
 #### zookeeper
-
-### **zookeeper** — zookeeper lifecycle: ended active support (3.9, 3.8)
-
-Category: Lifecycle · Evidence confidence: EMERGING · Assessment: PROJECT_CHANGE (REVIEW)
-
-Scope: `3.9`, `3.8`
-
-Announcement: Unknown
-
-Effective: Unknown
-
-First detected by OpenPulse: Unknown
-
-Last verified: 2026-10-02
-
-Status: ACTIVE
-
-Why it matters: active support ended: review support posture
-
-Investigate: Track the affected versions in your inventory; schedule migration planning.
-
-Source: https://endoflife.date/zookeeper
 
 ### C. Source references
 
