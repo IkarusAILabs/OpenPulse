@@ -23,6 +23,10 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
 ### Fixed
 
+- **A `.csproj` no longer makes every .NET repository PARTIAL** ([#472](https://github.com/IkarusAILabs/OpenPulse/issues/472), thanks @jay23606). OpenPulse has no reader for it, so its message didn't help. `check --github-repo` now counts it as covered by a `packages.lock.json` in the same folder that was read. Coverage stays PARTIAL, with a clear reason, when there is no lockfile, when it was not read, or when several `.csproj` files share the folder. No version is taken from the `.csproj`, because there it is a minimum.
+
+  **Upgrade note:** coverage of such repositories can go from PARTIAL to COMPLETE, so `--fail-on-partial` can pass where it failed. The dependencies that are checked do not change.
+
 - **`NOTICE` names the source and licence of the prevalence study's data.** The `.jsonl` files in `papers/prevalence/data/` contain ecosyste.ms data, which is under CC BY-SA 4.0, and nothing said so.
 
 - **`openpulse gate` lists every entry it did not check in a requirements file without any `==` pin.** In such a file, ranges (`some-package>=1.0`), URL and Git requirements and pip options were left out of the "not checked" list and the receipt, so a file with nothing else printed only "passed (0 dependencies, 0 checked)". A file with at least one pin already listed them. Exit codes do not change: entries that are not exactly pinned are listed and never fail the gate, not even for a blocklisted name ([bypass routes](docs/TRUST_POLICY.md#bypass-routes)).
