@@ -1,6 +1,7 @@
 # OpenPulse — Evidence for Dependency Decisions
 
 [![ci](https://github.com/IkarusAILabs/OpenPulse/actions/workflows/ci.yml/badge.svg)](https://github.com/IkarusAILabs/OpenPulse/actions/workflows/ci.yml)
+[![latest release](https://img.shields.io/github/v/release/IkarusAILabs/OpenPulse?label=release)](https://github.com/IkarusAILabs/OpenPulse/releases/latest)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![python](https://img.shields.io/badge/python-%3E%3D3.10-blue.svg)
 
@@ -8,11 +9,36 @@
 >
 > OpenPulse produces cited, machine-readable evidence for the two moments a dependency decision is made: **before** a package comes in (is it what it claims to be?), and **after** it is in (did something change upstream that affects us?). It answers where those decisions happen: in AI coding agents, in pre-commit and CI gates, and in the tools security teams already use.
 
+**On this page:** [Before and after installation](#two-moments-two-sets-of-questions) · [AI coding agents](#how-openpulse-helps-ai-coding-agents) · [Get started](#get-started) · [Enforce a policy](#enforce-it-a-policy-and-a-gate) · [Released or experimental](#released-and-experimental) · [Research](#research-and-evaluation) · [Known limits](#known-limits) · [Commands](#command-reference) · [Docs](#docs)
+
+## Two moments, two sets of questions
+
+**Before installation: is this dependency what it claims to be?** These checks cover PyPI and npm.
+
+| Question | Where the answer comes from |
+|---|---|
+| Is the package genuine? | Its repository link, its publisher and how its name compares with popular ones. These give evidence to review, never a "genuine" label |
+| Does this version exist? | The package registry. A name that an AI agent invented is not there |
+| Does the artifact match its digest? | The hash in your lockfile, compared with what the registry publishes |
+| Is its provenance established? | Signed build attestations of PyPI releases (needs the `provenance` extra, see [docs/MCP.md](docs/MCP.md)) |
+| Is it known to be malicious, or could it be confused with a private package? | OSV malicious-package records, and your list of private names |
+| Should it be installed? | Your [trust policy](docs/TRUST_POLICY.md), applied by `openpulse gate` |
+
+**After installation: did something change upstream, and does it affect us?**
+
+| Question | Where the answer comes from |
+|---|---|
+| Has the project reached end of life, or lost support? | Lifecycle dates and curated events, compared with your version |
+| Has its ownership changed? | Observations of its repository over time (experimental) |
+| Has its distribution or licence changed? | Registry records and curated events |
+| Does a vulnerability affect our exact version? | OSV advisories, matched to the version you pinned |
+| Do we need to act? | A verdict with its sources. *Unknown* is reported as unknown, never as not affected |
+
 OpenPulse is the **Software Ecosystem Evidence Plane** of the [Ikarus AI Labs research programme](https://ikaruslabs.net/research) on Evidence-Based Assurance for AI-Mediated Software Change.
 
 ## Research status
 
-OpenPulse is **academic research software**. It is developed by [Ikarus AI Labs](https://ikaruslabs.net), a non-profit research initiative based in Cambridge, UK. It is one of three research instruments in the programme [Evidence-Based Assurance for AI-Mediated Software Change](https://ikaruslabs.net/research), alongside [SafeAI](https://github.com/IkarusAILabs/SafeAI) and HaltAI ([project page](https://ikaruslabs.net/openpulse)).
+OpenPulse is **academic research software**. It is developed by [Ikarus AI Labs](https://ikaruslabs.net), a non-profit research initiative based in Cambridge, UK. It is one of three research instruments in the programme [Evidence-Based Assurance for AI-Mediated Software Change](https://ikaruslabs.net/research), alongside [SafeAI](https://github.com/IkarusAILabs/SafeAI) and [HaltAI](https://github.com/IkarusAILabs/HaltAI). See the [OpenPulse project page](https://ikaruslabs.net/openpulse), and [how the projects relate](#openpulse-within-ikarus-ai-labs).
 
 - **What it is.** A working implementation built to study one question: what evidence should exist before a dependency is reported as affected, as not affected, or as trustworthy enough to add? The technical report [TR-2026-01](papers/tr-2026-01/OpenPulse-TR-2026-01.pdf) describes its decision model and an audit of release v0.8.0.
 - **What it is not.** The current releases are not a commercial product, and OpenPulse is not a certified security control.
@@ -41,22 +67,17 @@ What makes the evidence usable:
 
 - **Evidence, not scores.** Every result cites its sources and states one status from a closed vocabulary. There is no risk score and no SAFE status. Indicators are reported one by one and never summed.
 - **Unknown stays unknown.** A source that did not answer, a spent lookup budget, or an unreadable file is reported as not established, never as clean. The pre-install gate fails closed on it.
-- **Measured before it ships.** Every trust indicator's false-positive rate on real, legitimate packages is measured and published ([`docs/research/TRACK_T_MEASUREMENTS.md`](docs/research/TRACK_T_MEASUREMENTS.md)). An indicator that fires on legitimate packages can only be prohibited for packages you name; one without a measured rate is labelled experimental.
+- **Measured false positives.** How often an indicator fires on real, legitimate packages is measured and published ([`docs/research/TRACK_T_MEASUREMENTS.md`](docs/research/TRACK_T_MEASUREMENTS.md)). One without a measured rate is labelled experimental. A policy can prohibit an indicator only for packages you name.
 - **Honest verdicts.** `RELATED ≠ AFFECTED`, `AFFECTS_PROJECT ≠ AFFECTS_VERSION`, `UNKNOWN ≠ NOT_AFFECTED`. A NOT_AFFECTED needs a complete scope, a resolved identity and evidence fetched within 90 days.
 - **No model in the decision path.** Verdicts, trust statuses and policy decisions are deterministic code. Upstream text is never passed to an agent as instructions.
 
-## Get started
+## How OpenPulse helps AI coding agents
 
-**New to OpenPulse?** [Check your project's dependencies in 10 minutes](docs/GETTING_STARTED.md) walks through one example check and how to read it.
+A coding agent picks a package and a version in seconds, often from memory. The name may not exist, the version may be out of support, and nobody may look before it is installed. OpenPulse gives the agent evidence to ask for, and gives you a check that does not depend on the agent.
 
-**For AI coding agents.** `openpulse mcp` is an [MCP](https://modelcontextprotocol.io) server, so Claude Code, Cursor, Copilot and other clients can ask before they change a dependency:
-
-```bash
-pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.27.2"
-claude mcp add openpulse -- openpulse mcp      # Claude Code
-```
-
-> **Install name:** OpenPulse is distributed as **`ikarus-openpulse`**. The name `openpulse` on PyPI belongs to an unrelated project (OpenQASM's pulse AST), so never `pip install openpulse`. Until `ikarus-openpulse` is published on PyPI, install from the pinned release tag as shown. The command you run is still `openpulse`.
+1. **Ask.** Before it changes a dependency, the agent calls OpenPulse through [MCP](https://modelcontextprotocol.io): does this version exist, is it supported, which advisories apply to it, what do the trust checks say?
+2. **Decide.** The answer lists the sources and everything that could not be established, so the agent can choose another version or ask you.
+3. **Enforce.** An agent can skip the question or ignore the answer. A [policy and a gate](#enforce-it-a-policy-and-a-gate) in CI hold every change to the same rules, whoever made it.
 
 | Tool | Answers |
 |---|---|
@@ -64,9 +85,48 @@ claude mcp add openpulse -- openpulse mcp      # Claude Code
 | `check_dependency_file` | The same verdicts for every pinned entry of a manifest, lockfile, SBOM or image list, with trust checks for the dependencies a change adds (`base_path`) or for all of them |
 | `project_lifecycle` | Which release lines of a project are still supported, so the agent can pick one |
 
-Every tool is read-only, file checks are confined to the project root, and every answer lists what it could not establish. An MCP answer is advice to the agent, not a security boundary: enforce with a policy (below). Setup for each client: [docs/MCP.md](docs/MCP.md).
+Every tool is read-only, and file checks are confined to the project root. Whether this evidence changes what agents choose is an [open research question](#research-and-evaluation).
 
-**Before install: a trust policy and a gate.** Write `.openpulse/policy.yml`:
+## Get started
+
+**New to OpenPulse?** [Check your project's dependencies in 10 minutes](docs/GETTING_STARTED.md) walks through one example check and how to read it. The steps below show the trust checks, the gate and the agent connection.
+
+**1. Install.** You need Git and Python 3.11 or newer (3.10 works without the `[mcp]` extra). Use a virtual environment:
+
+```bash
+pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.27.2"
+```
+
+> **Install name:** OpenPulse is distributed as **`ikarus-openpulse`**. The name `openpulse` on PyPI belongs to an unrelated project (OpenQASM's pulse AST), so never `pip install openpulse`. Until `ikarus-openpulse` is published on PyPI, install from the pinned release tag as shown. The command you run is still `openpulse`.
+
+**2. Look at the trust evidence for a file.** This only reports, and it needs internet access. Try it on your own file, or on two lines where the second version does not exist:
+
+```text
+flask==3.1.0
+requests==99.0.0
+```
+
+```bash
+openpulse trust requirements.txt
+```
+
+Among the results:
+
+```text
+! requests 99.0.0 (PyPI) registry_existence VERIFIED_FAILURE: version not found in registry pypi.org at …; an identity fact, not evidence of malice
+```
+
+**3. Connect your coding agent.** For Claude Code:
+
+```bash
+claude mcp add openpulse -- openpulse mcp
+```
+
+Cursor, VS Code with Copilot and other clients: [docs/MCP.md](docs/MCP.md).
+
+### Enforce it: a policy and a gate
+
+Write `.openpulse/policy.yml`:
 
 ```yaml
 version: 1
@@ -80,13 +140,36 @@ blocklist:
   - "npm:event-stream"
 ```
 
+Run the gate before anything is installed. With the two-line file above, it refuses the second entry and exits with `1`:
+
 ```bash
-openpulse gate requirements.txt poetry.lock --base-ref origin/main   # CI, before pip install
+openpulse gate requirements.txt
 ```
 
-Only dependencies added or changed since the ref are checked; the blocklist covers everything. Exit 0 passes, 1 is a violation, 2 is a usage error or a file it cannot read. A prohibited check that could not run fails the gate unless the policy says `unchecked: pass`. The same gate runs as a pre-commit hook (add the `openpulse-gate` hook from this repository to your `.pre-commit-config.yaml`) and as the GitHub Action's `gate` input, which reads the policy from the base branch so a pull request cannot weaken its own gate. Conditions, labels and bypass routes: [docs/TRUST_POLICY.md](docs/TRUST_POLICY.md).
+```text
+policy: PROHIBITED not_found_in_registry: PyPI:requests==99.0.0 - version not found in registry pypi.org at …; an identity fact, not evidence of malice
+policy: 1 violation(s): gate failed
+policy outcome: VIOLATION
+```
 
-**In GitHub Actions.** Run OpenPulse on every pull request that touches a dependency file, and on a schedule to catch upstream changes no pull request triggered ([a scheduled watch](docs/GITHUB_ACTION.md#example-a-scheduled-watch-catches-upstream-changes-with-no-pr) tells you once about each). You get a job summary, SARIF for Code Scanning and evidence contracts. Pin the action to a full commit SHA:
+In CI, check only what a change adds:
+
+```bash
+openpulse gate requirements.txt poetry.lock --base-ref origin/main   # before pip install
+```
+
+- **What is checked:** with `--base-ref`, only dependencies added or changed since the ref; the blocklist covers everything.
+- **Exit codes:** 0 passes, 1 is a violation, 2 is a usage error or a file it cannot read.
+- **When a check could not run:** a prohibited check that could not run fails the gate, unless the policy says `unchecked: pass`.
+- **Gate the lockfile.** Entries without an exact version, such as `flask>=3`, are not checked and do not fail the gate. Read the number of checked dependencies in the output.
+- **Where it runs:** in CI, as a pre-commit hook (add the `openpulse-gate` hook from this repository to your `.pre-commit-config.yaml`), and as the GitHub Action's `gate` input. The Action reads the policy from the base branch, so a pull request cannot weaken its own gate.
+- **Make it binding:** a local hook can be skipped. Make the CI job a required check.
+
+Conditions, labels and bypass routes: [docs/TRUST_POLICY.md](docs/TRUST_POLICY.md).
+
+### In GitHub Actions
+
+Run OpenPulse on every pull request that touches a dependency file, and on a schedule to catch upstream changes no pull request triggered ([a scheduled watch](docs/GITHUB_ACTION.md#example-a-scheduled-watch-catches-upstream-changes-with-no-pr) tells you once about each). You get a job summary, SARIF for Code Scanning and evidence contracts. Pin the action to a full commit SHA:
 
 ```yaml
 permissions:
@@ -103,16 +186,18 @@ steps:
 
 Inputs, permissions, SARIF levels and full workflows: [docs/GITHUB_ACTION.md](docs/GITHUB_ACTION.md).
 
-**Upstream change checks from the command line.**
+### Upstream change checks from the command line
+
+The reference case and the sample events are files in this repository, so these commands need a clone:
 
 ```bash
+git clone https://github.com/IkarusAILabs/OpenPulse.git && cd OpenPulse
 pip install -e ".[dev]"
 openpulse demo-bitnami                     # the reference case, offline
-openpulse check --lockfile poetry.lock --event data/fixtures/django-eol/event.json
-openpulse trust requirements.txt --base base-requirements.txt
+openpulse check --lockfile data/fixtures/lockfiles/poetry.lock --event data/fixtures/django-eol/event.json --replay
 ```
 
-More commands are in the [Command reference](#command-reference).
+To check your own lockfile, gather evidence first with `openpulse discover`: see [step 4 of the guide](docs/GETTING_STARTED.md#4-check-your-own-project). More commands are in the [Command reference](#command-reference).
 
 ## Trust evidence: before a dependency comes in
 
@@ -184,6 +269,33 @@ How OpenPulse answers *"does it affect us?"*:
 - **Researchers:** an inspectable decision model, an executable oracle, frozen study data, published measurements and an open evaluation protocol to replicate, criticise or extend ([TR-2026-01](papers/tr-2026-01/OpenPulse-TR-2026-01.pdf), [`evaluation/`](evaluation/)).
 - **Contributors:** a typed Python codebase where every collector, check and analyst is a pure, tested function. See [Contributing](#contributing).
 
+## Released and experimental
+
+| State | What it covers | How to use it |
+|---|---|---|
+| **Released** | Malicious-package records, registry existence, lockfile digests, PyPI provenance and repository mismatch; the policy and gate; verdicts on upstream events and advisories; the MCP server, pre-commit hook, GitHub Action, evidence contracts and exports | A policy may prohibit these conditions for any package |
+| **Released, indicator only** | Lookalike names, publisher change, moved repository. Each fires on some legitimate packages, at a [measured rate](#trust-evidence-before-a-dependency-comes-in) | Evidence to review. A policy may prohibit them for packages you name |
+| **Experimental** | Dependency confusion, unconfirmed repository link and young popular repository, which have no measured rate; repository history; the [SafeAI attribution files](docs/AGENT_ATTRIBUTION_INTERFACE.md); Community Watch | Try them, and expect changes |
+| **Research, no result yet** | Whether this evidence leads agents and people to better decisions; an independent evaluation of the verdicts | See below |
+
+OpenPulse is at version 0.x: a minor version may change behaviour, and the [changelog](CHANGELOG.md) says when.
+
+## Research and evaluation
+
+OpenPulse is part of the Ikarus AI Labs research on evidence-based assurance for AI-mediated software change. Each item says what it can and cannot support. Being in this repository does not mean that a text was peer reviewed.
+
+| Work | What it is | State |
+|---|---|---|
+| [TR-2026-01](papers/tr-2026-01/OpenPulse-TR-2026-01.pdf) | Technical report: the decision model, and an audit of v0.8.0 | Complete. Its retrospective study is exploratory and uses labels made by the developer |
+| [Trust-check measurements](docs/research/TRACK_T_MEASUREMENTS.md) | How often each check fires on legitimate packages | Published with method and data. They measure false alarms, not how many attacks are caught |
+| [Research package](research/README.md) | Regenerates every reported result, table and figure offline | CI fails on any difference |
+| [Discovery ledger](docs/DISCOVERIES.md) and [lead-time cases](docs/LEAD_TIME_CASES.md) | Real upstream changes that can be replayed | Individual cases. No average is claimed |
+| [Prevalence study](papers/prevalence/README.md) | How often widely used packages have an archived, moved or unreachable repository. It uses no OpenPulse code | Data collected. Human ratings are still to do, and the manuscript is a draft |
+| [Trust-indicator study](docs/research/TRACK_T_STUDY_PROTOCOL.md) | Do the indicators separate harmful from ordinary projects? | Draft protocol, not registered |
+| [Independent evaluation](evaluation/REGISTRATION.md) | Do these rules lead to better decisions than simpler ones? | Open protocol, not run. It needs an independent team |
+
+Method: [docs/METHODOLOGY.md](docs/METHODOLOGY.md). To replicate or criticise any of this, contact us through [ikaruslabs.net](https://ikaruslabs.net/).
+
 ## Known limits
 
 - **Ecosystems.** Trust checks cover PyPI and npm. Upstream-change verdicts cover the formats listed above; Maven, Go and Cargo entries get verdicts but no trust checks.
@@ -203,7 +315,7 @@ The full list, including what an attacker with write access to local history can
 - **Analysts:** Change, Security, Evidence and Report, behind an evidence gate with veto power.
 - **History:** hash-chained registry observations and a detection ledger, MACed with a history key, with anchors kept outside the store. History committed to the repository is refused.
 - **Outputs:** evidence contract 2.4.0 (older versions still validate), SARIF 2.1.0, Markdown summaries, DefectDojo, Dependency-Track, signed webhooks, and monthly and lifecycle reports.
-- **Quality:** more than 2,100 offline tests (count reported by CI), `ruff` clean, CI on Linux and Windows with CodeQL, pip-audit, a lock-drift check, a deterministic SBOM and a secret tripwire. Every install is hash-checked against complete locks.
+- **Quality:** more than 3,300 offline tests, `ruff` clean, CI on Linux and Windows with CodeQL, pip-audit, a lock-drift check, a deterministic SBOM and a secret tripwire. Every install is hash-checked against complete locks.
 
 ## What's new
 
@@ -235,6 +347,9 @@ The full list, including what an attacker with write access to local history can
 - **Measured:** on four public Python lockfiles (1,037 pinned dependencies), results reported as affected fell from 106 to 20. All 18 that OSV's version query confirms are kept.
 - **Unchanged:** an advisory that lists only commits stays undetermined.
 - **Bundled events refreshed:** the Bitnami, Django 4.2 and iText events had passed the 90-day freshness limit and can clear a dependency again. The Django 4.2 end-of-support date is corrected to 7 April 2026.
+
+<details>
+<summary><strong>Earlier releases: v0.15.0 to v0.25.0</strong></summary>
 
 **v0.25.0 "More Lockfiles":** four more lockfile formats, and a lifecycle misreading fixed.
 
@@ -312,6 +427,8 @@ The full list, including what an attacker with write access to local history can
 - **Local history must be local:** a store, ledger or delivery state that git tracks is refused.
 
 **v0.15.0 "Pre-Install Gates":** `openpulse gate`, the pre-commit hook and the Action's `gate` input apply the trust policy before anything is installed.
+
+</details>
 
 Every release, with upgrade notes: [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -427,6 +544,20 @@ Two tracks share one evidence model:
 Full sequence, principles and metrics: [`docs/ROADMAP.md`](docs/ROADMAP.md); research framing: [`docs/research/RESEARCH_ALIGNMENT.md`](docs/research/RESEARCH_ALIGNMENT.md).
 
 Deliberately *not* on the roadmap: becoming an EOL database, a generic SCA or a malware scanner, risk scores, collector-count vanity, and AI reasoning in the trusted decision path.
+
+## OpenPulse within Ikarus AI Labs
+
+[Ikarus AI Labs](https://ikaruslabs.net/) is an independent research and open-source engineering initiative focused on understanding, securing and controlling increasingly autonomous AI and robotic systems.
+
+| Project | Question it works on | State |
+|---|---|---|
+| **OpenPulse** | Can we trust this dependency, and does an upstream change affect us? | Research software, released |
+| [SafeAI](https://github.com/IkarusAILabs/SafeAI) ([page](https://ikaruslabs.net/safeai)) | What could this AI agent do, and what changed? | Early preview, released |
+| [TrapAI](https://github.com/IkarusAILabs/TrapAI) | Did an AI agent touch something that no legitimate work needs? | Early (0.1.0). Works on Linux. Source is public, no licence yet |
+| [HaltAI](https://github.com/IkarusAILabs/HaltAI) ([page](https://ikaruslabs.net/haltai)) | Can operators contain an AI workload, and verify it? | Research prototype. Drills are simulated; the emergency commands are planned |
+| [RobotID](https://github.com/IkarusAILabs/RobotID) ([page](https://ikaruslabs.net/robotid)) | What evidence supports a claim about a robot? | Robot profiles are online; a marketplace is in development |
+
+**SafeAI complements OpenPulse.** SafeAI looks at the agent, OpenPulse at the packages the agent picks. They are separate tools with no shared runtime or evidence store. One experimental exchange of files exists: SafeAI can write which agents could change which dependency files, and `openpulse attest --agent-routes` can use that to name the agent behind a change ([interface 0.1](docs/AGENT_ATTRIBUTION_INTERFACE.md)). It never changes what is checked or the verdict. OpenPulse has no integration with TrapAI, HaltAI or RobotID.
 
 ## Contributing
 
