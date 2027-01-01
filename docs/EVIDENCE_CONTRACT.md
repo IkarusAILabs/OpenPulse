@@ -247,7 +247,7 @@ Minor, additive. `inspection_coverage` has a required `scope`: what the reposito
 | Field | Meaning |
 |---|---|
 | `repository`, `ref`, `commit` | The repository, the branch read, and the commit every file was read at |
-| `file_patterns` | The dependency file names and patterns that were read (`requirements.txt`, `requirements*.txt`, `*.csproj`, ...) |
+| `file_patterns` | The dependency file names and patterns that were searched for (`requirements.txt`, `requirements*.txt`, `*.csproj`, ...). A `go.sum` or `*.csproj` is not read itself: the `go.mod` or `packages.lock.json` beside it can cover it |
 | `recognised_not_read` | Dependency file names recognised but not read (for example, `bun.lockb` and `gradle.lockfile`). Each one present makes coverage PARTIAL, unless a lockfile beside it covers it (a `Pipfile` with its `Pipfile.lock`, a `requirements.in` with its `requirements.txt`, a `package.json` with its `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock`). |
 | `skipped_directories` | `[{directory, files}]`: directories not searched (`node_modules`, `vendor`, hidden directories, ...) and how many files each held, most first. At most 50 are named; `directory: null` sums the rest and any name outside `[A-Za-z0-9._-]` |
 | `tree_entries` | Entries in the repository tree |

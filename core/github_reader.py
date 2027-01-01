@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -695,6 +696,8 @@ class _Discovery:
     go_sums: list[str] = field(default_factory=list)
     #: .csproj paths. Never read: the packages.lock.json beside each one covers it.
     csprojs: list[str] = field(default_factory=list)
+    #: Folders that hold a packages.lock.json, whether or not it is inspected.
+    nuget_lock_dirs: set[str] = field(default_factory=set)
 
 
 def discover_dependency_files(
@@ -762,9 +765,6 @@ def discover_dependency_files(
             continue
 
         filename = parts[-1]
-        if filename.endswith(".csproj"):
-            csprojs.append(path)
-            continue
         companion = _RESOLVED_BESIDE.get(filename)
         if companion and "/".join([*parts[:-1], companion]) in resolved_files:
             continue
@@ -787,6 +787,10 @@ def discover_dependency_files(
 
         if filename == "go.sum":
             go_sums.append(path)
+            continue
+
+        if filename.endswith(".csproj"):
+            csprojs.append(path)
             continue
 
         size = int(entry.get("size", 0) or 0)
@@ -826,6 +830,12 @@ def discover_dependency_files(
         pending_package_json=pending_package_json,
         go_sums=go_sums,
         csprojs=csprojs,
+        nuget_lock_dirs={
+            e.get("path", "").rpartition("/")[0]
+            for e in entries
+            if e.get("type") == "blob"
+            and e.get("path", "").rpartition("/")[2] == "packages.lock.json"
+        },
     )
 
 
@@ -1095,28 +1105,24 @@ def _csproj_reasons(discovery: _Discovery, read_ok: set[str]) -> list[str]:
     ``Version`` in the .csproj is a minimum, so the .csproj is never read.
     Two projects in one folder cannot be matched to one lockfile: both stay PARTIAL.
     """
-    lock_paths = {
-        f["path"] for f in discovery.files if f["path"].rpartition("/")[2] == "packages.lock.json"
-    }
+    per_folder = Counter(path.rpartition("/")[0] for path in discovery.csprojs)
     reasons = []
     for path in discovery.csprojs:
         folder = path.rpartition("/")[0]
         lock = f"{folder}/packages.lock.json" if folder else "packages.lock.json"
-        siblings = [p for p in discovery.csprojs if p.rpartition("/")[0] == folder]
-        if len(siblings) > 1:
-            reason = (
-                f"{len(siblings)} .csproj files in this folder share one packages.lock.json, "
-                "which cannot be matched to each of them; give each its own folder"
-            )
-        elif lock not in lock_paths:
+        if folder not in discovery.nuget_lock_dirs:
             reason = (
                 "no packages.lock.json beside it; set `RestorePackagesWithLockFile` "
                 "to true to create one"
             )
+        elif per_folder[folder] > 1:
+            reason = (
+                f"{per_folder[folder]} .csproj files in this folder share one packages.lock.json, "
+                "which cannot be matched to each of them; give each its own folder"
+            )
         elif lock not in read_ok:
             reason = (
-                "the packages.lock.json beside it could not be read; "
-                "its dependencies were not inspected"
+                "the packages.lock.json beside it was not read; its dependencies were not inspected"
             )
         else:
             continue

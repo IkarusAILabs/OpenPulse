@@ -1206,7 +1206,7 @@ class TestCsprojLockfile:
 
         assert inspection.coverage == COVERAGE_PARTIAL
         assert any(
-            r.startswith("app/app.csproj: the packages.lock.json beside it could not be read")
+            r.startswith("app/app.csproj: the packages.lock.json beside it was not read")
             for r in inspection.coverage_reasons
         ), inspection.coverage_reasons
 
@@ -1226,3 +1226,22 @@ class TestCsprojLockfile:
             "app/a.csproj",
             "app/b.csproj",
         ]
+
+    def test_a_lockfile_over_the_size_limit_is_not_called_missing(self, monkeypatch):
+        from core import github_reader
+
+        monkeypatch.setattr(github_reader, "MAX_BLOB_BYTES", 10)
+        inspection = self._inspect(monkeypatch, ["app.csproj", "packages.lock.json"])
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        assert any(
+            r.startswith("app.csproj: the packages.lock.json beside it was not read")
+            for r in inspection.coverage_reasons
+        ), inspection.coverage_reasons
+
+    def test_two_csproj_files_without_a_lockfile_are_told_to_create_one(self, monkeypatch):
+        inspection = self._inspect(monkeypatch, ["a.csproj", "b.csproj"])
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        assert len(inspection.coverage_reasons) == 2
+        assert all("no packages.lock.json beside it" in r for r in inspection.coverage_reasons)
