@@ -10,6 +10,17 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
   **Upgrade note:** `check --github-repo` checks packages it did not check before in such repositories, so `--fail-on` can fail where it passed. Coverage can go from PARTIAL to COMPLETE.
 
+### Changed
+
+- **Repository inspection names 25 more kinds of dependency file it does not read** ([#470](https://github.com/IkarusAILabs/OpenPulse/issues/470)). A repository with a `requirements.txt` and a `Gemfile.lock` read COMPLETE, and nothing said that the Ruby half was not inspected. Coverage is now PARTIAL, with the file's name as the reason, for:
+  - **Ruby, Elixir and Dart:** `Gemfile`, `Gemfile.lock`, `gems.locked`, `mix.exs`, `mix.lock`, `pubspec.yaml`, `pubspec.lock`
+  - **.NET, Gradle and Scala:** `*.fsproj`, `*.vbproj`, `packages.config`, `Directory.Packages.props`, `libs.versions.toml`, `build.sbt`
+  - **Swift, iOS and Deno:** `Package.resolved`, `Podfile.lock`, `deno.lock`
+  - **Python and conda:** `pdm.lock`, `pixi.lock`, `conda-lock.yml`, and `requirements.in` without a `requirements.txt` beside it
+  - **C, C++, R and Helm:** `conanfile.txt`, `vcpkg.json`, `renv.lock`, `Chart.yaml`, `Chart.lock`
+
+  **Upgrade note:** `--fail-on-partial` can now fail on repositories that passed. The files are still not read, so no dependency or verdict is added.
+
 ### Fixed
 
 - **`NOTICE` names the source and licence of the prevalence study's data.** The `.jsonl` files in `papers/prevalence/data/` contain ecosyste.ms data, which is under CC BY-SA 4.0, and nothing said so.

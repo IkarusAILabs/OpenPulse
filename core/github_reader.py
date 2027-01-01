@@ -164,10 +164,48 @@ UNSUPPORTED_DEPENDENCY_FILES = {
     "environment.yaml",
     "setup.py",
     "setup.cfg",
+    "Gemfile",
+    "Gemfile.lock",
+    "gems.locked",
+    "mix.exs",
+    "mix.lock",
+    "pubspec.yaml",
+    "pubspec.lock",
+    "packages.config",
+    "Directory.Packages.props",
+    "libs.versions.toml",
+    "build.sbt",
+    "Package.resolved",
+    "Podfile.lock",
+    "deno.lock",
+    "pdm.lock",
+    "pixi.lock",
+    "conda-lock.yml",
+    "requirements.in",
+    "conanfile.txt",
+    "vcpkg.json",
+    "renv.lock",
+    "Chart.yaml",
+    "Chart.lock",
 }
+
+#: .NET project files other than ``*.csproj``, which is read.
+UNSUPPORTED_DEPENDENCY_SUFFIXES = (".fsproj", ".vbproj")
 
 #: PEP 751's named variant: ``pylock.<name>.toml``.
 _NAMED_PYLOCK = re.compile(r"pylock\.[^.]+\.toml")
+
+#: Each manifest's resolved dependencies are in the file beside it, which is
+#: read, or reported in the manifest's place when its format is not supported.
+_RESOLVED_BESIDE = {
+    "composer.json": "composer.lock",
+    "Pipfile": "Pipfile.lock",
+    "requirements.in": "requirements.txt",
+    "Gemfile": "Gemfile.lock",
+    "mix.exs": "mix.lock",
+    "pubspec.yaml": "pubspec.lock",
+    "Chart.yaml": "Chart.lock",
+}
 
 UNSUPPORTED_REASON = "dependency file not supported; its dependencies were not inspected"
 
@@ -609,7 +647,11 @@ def _unsupported_reason(path: str, node_lock_dirs: set[str]) -> str | None:
     (v0.18.0 S2) and never reach here.
     """
     directory, _, filename = path.rpartition("/")
-    if filename in UNSUPPORTED_DEPENDENCY_FILES or _NAMED_PYLOCK.fullmatch(filename):
+    if (
+        filename in UNSUPPORTED_DEPENDENCY_FILES
+        or filename.endswith(UNSUPPORTED_DEPENDENCY_SUFFIXES)
+        or _NAMED_PYLOCK.fullmatch(filename)
+    ):
         return f"{path}: {UNSUPPORTED_REASON}"
     if filename == "package.json":
         if directory in node_lock_dirs:
@@ -695,11 +737,11 @@ def discover_dependency_files(
         for e in entries
         if e.get("type") == "blob" and e.get("path", "").rpartition("/")[2] in NODE_LOCKFILES
     }
-    paired_lockfiles = {
+    resolved_files = {
         e.get("path", "")
         for e in entries
         if e.get("type") == "blob"
-        and e.get("path", "").rpartition("/")[2] in {"composer.lock", "Pipfile.lock"}
+        and e.get("path", "").rpartition("/")[2] in _RESOLVED_BESIDE.values()
     }
 
     for entry in entries:
@@ -717,9 +759,8 @@ def discover_dependency_files(
             continue
 
         filename = parts[-1]
-        companion = {"composer.json": "composer.lock", "Pipfile": "Pipfile.lock"}.get(filename)
-        if companion and "/".join([*parts[:-1], companion]) in paired_lockfiles:
-            # The adjacent lockfile covers the manifest's resolved dependencies.
+        companion = _RESOLVED_BESIDE.get(filename)
+        if companion and "/".join([*parts[:-1], companion]) in resolved_files:
             continue
         is_supported, file_type = _is_dependency_file(filename)
         if not is_supported and _is_requirements_variant(path):
@@ -827,6 +868,7 @@ def discovery_scope(
         "commit": commit,
         "file_patterns": list(DISCOVERY_PATTERNS),
         "recognised_not_read": sorted(UNSUPPORTED_DEPENDENCY_FILES)
+        + [f"*{suffix}" for suffix in UNSUPPORTED_DEPENDENCY_SUFFIXES]
         + ["pylock.*.toml"]
         + [f"package.json (without {_NODE_LOCKFILE_LIST})"],
         "skipped_directories": skipped,
