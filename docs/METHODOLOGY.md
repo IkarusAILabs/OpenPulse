@@ -539,9 +539,13 @@ none must refuse or record skips, never return a silent empty set
 (the namespaced pom.xml regression, #112).
 
 Files OpenPulse recognises but cannot read, such as `bun.lockb`,
-`pylock.toml` and `gradle.lockfile`, are listed as not inspected, so coverage is PARTIAL
-(v0.16.0 S1). A `Pipfile` is also listed unless a `Pipfile.lock` in the
-same directory covers it.
+`pylock.toml`, `gradle.lockfile`, `Gemfile.lock` and `*.fsproj`, are listed as
+not inspected, so coverage is PARTIAL (v0.16.0 S1). Only names are matched, so
+a file that declares no dependencies is listed too. A `Pipfile` is also listed
+unless a `Pipfile.lock` in the same directory covers it, and a
+`requirements.in` unless a `requirements.txt` does. A `Gemfile`, `mix.exs`,
+`pubspec.yaml` or `Chart.yaml` beside its lockfile is one gap, listed under the
+lockfile's name.
 A `go.sum` is a list of checksums. It can name versions the build never uses,
 so its lines are never read as dependencies. It is covered by the `go.mod` in
 the same directory when that file has `go 1.17` or later, because it then lists

@@ -1,9 +1,12 @@
 """Tests for GitHub repository dependency reader."""
 
 import json
+from fnmatch import fnmatchcase
 
 import pytest
+from click.testing import CliRunner
 
+from cli.main import cli
 from core.github_reader import (
     COVERAGE_COMPLETE,
     COVERAGE_FAILED,
@@ -730,6 +733,99 @@ class TestUnsupportedDependencyFiles:
         assert inspection.dependencies == []
         assert inspection.coverage_reasons
         assert inspection.coverage_reasons[0].startswith(f"{path}: dependency file not supported")
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "Gemfile",
+            "Gemfile.lock",
+            "gems.locked",
+            "mix.exs",
+            "mix.lock",
+            "pubspec.yaml",
+            "pubspec.lock",
+            "App.fsproj",
+            "App.vbproj",
+            "packages.config",
+            "Directory.Packages.props",
+            "libs.versions.toml",
+            "build.sbt",
+            "Package.resolved",
+            "Podfile.lock",
+            "deno.lock",
+            "pdm.lock",
+            "pixi.lock",
+            "conda-lock.yml",
+            "requirements.in",
+            "conanfile.txt",
+            "vcpkg.json",
+            "renv.lock",
+            "Chart.yaml",
+            "Chart.lock",
+        ],
+    )
+    @pytest.mark.parametrize("directory", ["", "services/web/"])
+    def test_an_unread_dependency_file_is_named(self, monkeypatch, directory, name):
+        """#470: a readable file elsewhere does not make the repository COMPLETE."""
+        path = f"{directory}{name}"
+        inspection = self._inspect(
+            monkeypatch,
+            ["api/requirements.txt", path],
+            blobs={"api/requirements.txt": "requests==2.32.0\n"},
+        )
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        assert inspection.coverage_reasons == [
+            f"{path}: dependency file not supported; its dependencies were not inspected"
+        ]
+        assert [d["package"] for d in inspection.dependencies] == ["requests"]
+        recognised = inspection.scope["recognised_not_read"]
+        assert any(fnmatchcase(name, pattern) for pattern in recognised)
+
+    @pytest.mark.parametrize(
+        ("manifest", "lockfile"),
+        [
+            ("Gemfile", "Gemfile.lock"),
+            ("mix.exs", "mix.lock"),
+            ("pubspec.yaml", "pubspec.lock"),
+            ("Chart.yaml", "Chart.lock"),
+        ],
+    )
+    def test_a_manifest_and_its_lockfile_are_one_gap(self, monkeypatch, manifest, lockfile):
+        paths = [f"app/{manifest}", f"app/{lockfile}", f"other/{manifest}"]
+        inspection = self._inspect(monkeypatch, paths)
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        assert [r.partition(":")[0] for r in inspection.coverage_reasons] == [
+            f"app/{lockfile}",
+            f"other/{manifest}",
+        ]
+
+    def test_requirements_in_is_covered_by_the_requirements_txt_beside_it(self, monkeypatch):
+        blobs = {"api/requirements.txt": "requests==2.32.0\n"}
+        inspection = self._inspect(monkeypatch, ["api/requirements.in", *blobs], blobs=blobs)
+        assert inspection.coverage == COVERAGE_COMPLETE
+        assert not inspection.coverage_reasons
+
+        elsewhere = self._inspect(monkeypatch, ["requirements.in", *blobs], blobs=blobs)
+        assert elsewhere.coverage == COVERAGE_PARTIAL
+
+    def test_check_names_the_unread_file_and_can_fail_on_it(self, monkeypatch):
+        """#470's example, through the command line."""
+        self._inspect(
+            monkeypatch,
+            ["requirements.txt", "Gemfile", "Gemfile.lock"],
+            blobs={"requirements.txt": "django==4.2\n"},
+        )
+        args = ["check", "--github-repo", "owner/repo", "--replay"]
+        args += ["--event", "data/fixtures/django-eol/event.json"]
+
+        out = CliRunner().invoke(cli, args)
+        assert out.exit_code == 0, out.output
+        assert "PARTIAL" in out.output
+        assert "Gemfile.lock: dependency file not supported" in out.output
+
+        assert CliRunner().invoke(cli, [*args, "--fail-on-partial"]).exit_code == 1
 
     def test_package_json_beside_package_lock_is_covered(self, monkeypatch):
         lock = (
