@@ -1138,3 +1138,91 @@ class TestGoSum:
         )
 
         assert [r.partition(":")[0] for r in inspection.coverage_reasons] == ["old/go.sum"]
+
+
+NUGET_CSPROJ = (
+    '<Project Sdk="Microsoft.NET.Sdk">\n'
+    '  <ItemGroup>\n    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />\n'
+    "  </ItemGroup>\n</Project>\n"
+)
+NUGET_LOCK = json.dumps(
+    {
+        "version": 1,
+        "dependencies": {
+            "net8.0": {
+                "Newtonsoft.Json": {
+                    "type": "Direct",
+                    "requested": "[13.0.1, )",
+                    "resolved": "13.0.1",
+                    "contentHash": "x",
+                }
+            }
+        },
+    }
+)
+
+
+class TestCsprojLockfile:
+    """A .csproj is covered by the packages.lock.json beside it, or is PARTIAL (#472)."""
+
+    _inspect = TestUnsupportedDependencyFiles._inspect
+
+    def test_a_csproj_with_a_readable_lockfile_beside_it_is_complete(self, monkeypatch):
+        inspection = self._inspect(
+            monkeypatch,
+            ["app/app.csproj", "app/packages.lock.json"],
+            blobs={"app/app.csproj": NUGET_CSPROJ, "app/packages.lock.json": NUGET_LOCK},
+        )
+
+        assert inspection.coverage == COVERAGE_COMPLETE, inspection.coverage_reasons
+        assert [(d["package"], d["version"], d["path"]) for d in inspection.dependencies] == [
+            ("Newtonsoft.Json", "13.0.1", "app/packages.lock.json")
+        ]
+
+    def test_a_csproj_without_a_lockfile_beside_it_says_what_to_do(self, monkeypatch):
+        inspection = self._inspect(monkeypatch, ["app.csproj"], blobs={"app.csproj": NUGET_CSPROJ})
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        (reason,) = inspection.coverage_reasons
+        assert reason.startswith("app.csproj: no packages.lock.json beside it")
+        assert "RestorePackagesWithLockFile" in reason
+
+    def test_a_lockfile_in_another_folder_does_not_cover_a_csproj(self, monkeypatch):
+        inspection = self._inspect(
+            monkeypatch,
+            ["app/app.csproj", "other/packages.lock.json"],
+            blobs={"app/app.csproj": NUGET_CSPROJ, "other/packages.lock.json": NUGET_LOCK},
+        )
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        assert [r.partition(":")[0] for r in inspection.coverage_reasons] == ["app/app.csproj"]
+
+    def test_a_broken_lockfile_does_not_cover_a_csproj(self, monkeypatch):
+        inspection = self._inspect(
+            monkeypatch,
+            ["app/app.csproj", "app/packages.lock.json"],
+            blobs={"app/app.csproj": NUGET_CSPROJ, "app/packages.lock.json": "{not json"},
+        )
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        assert any(
+            r.startswith("app/app.csproj: the packages.lock.json beside it could not be read")
+            for r in inspection.coverage_reasons
+        ), inspection.coverage_reasons
+
+    def test_two_csproj_files_in_one_folder_stay_partial(self, monkeypatch):
+        inspection = self._inspect(
+            monkeypatch,
+            ["app/a.csproj", "app/b.csproj", "app/packages.lock.json"],
+            blobs={
+                "app/a.csproj": NUGET_CSPROJ,
+                "app/b.csproj": NUGET_CSPROJ,
+                "app/packages.lock.json": NUGET_LOCK,
+            },
+        )
+
+        assert inspection.coverage == COVERAGE_PARTIAL
+        assert [r.partition(":")[0] for r in inspection.coverage_reasons] == [
+            "app/a.csproj",
+            "app/b.csproj",
+        ]

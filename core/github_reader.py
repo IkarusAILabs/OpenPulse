@@ -693,6 +693,8 @@ class _Discovery:
     #: go.sum paths. They are never read: each is covered by the go.mod beside
     #: it when that lists every module version the build uses.
     go_sums: list[str] = field(default_factory=list)
+    #: .csproj paths. Never read: the packages.lock.json beside each one covers it.
+    csprojs: list[str] = field(default_factory=list)
 
 
 def discover_dependency_files(
@@ -730,6 +732,7 @@ def discover_dependency_files(
     skipped_dirs: dict[str, int] = {}
     pending_package_json: list[tuple[str, str]] = []
     go_sums: list[str] = []
+    csprojs: list[str] = []
     limits: list[str] = []
     total_size = 0
     node_lock_dirs = {
@@ -759,6 +762,9 @@ def discover_dependency_files(
             continue
 
         filename = parts[-1]
+        if filename.endswith(".csproj"):
+            csprojs.append(path)
+            continue
         companion = _RESOLVED_BESIDE.get(filename)
         if companion and "/".join([*parts[:-1], companion]) in resolved_files:
             continue
@@ -819,6 +825,7 @@ def discover_dependency_files(
         limits_reached=limits,
         pending_package_json=pending_package_json,
         go_sums=go_sums,
+        csprojs=csprojs,
     )
 
 
@@ -1080,6 +1087,43 @@ def deduplicate_dependencies(deps: list[dict[str, Any]]) -> list[dict[str, Any]]
     return list(seen.values())
 
 
+def _csproj_reasons(discovery: _Discovery, read_ok: set[str]) -> list[str]:
+    """Why each .csproj is not covered; nothing for one covered by a readable lockfile.
+
+    NuGet writes ``packages.lock.json`` beside a project when
+    ``RestorePackagesWithLockFile`` is set, and its versions are exact. A
+    ``Version`` in the .csproj is a minimum, so the .csproj is never read.
+    Two projects in one folder cannot be matched to one lockfile: both stay PARTIAL.
+    """
+    lock_paths = {
+        f["path"] for f in discovery.files if f["path"].rpartition("/")[2] == "packages.lock.json"
+    }
+    reasons = []
+    for path in discovery.csprojs:
+        folder = path.rpartition("/")[0]
+        lock = f"{folder}/packages.lock.json" if folder else "packages.lock.json"
+        siblings = [p for p in discovery.csprojs if p.rpartition("/")[0] == folder]
+        if len(siblings) > 1:
+            reason = (
+                f"{len(siblings)} .csproj files in this folder share one packages.lock.json, "
+                "which cannot be matched to each of them; give each its own folder"
+            )
+        elif lock not in lock_paths:
+            reason = (
+                "no packages.lock.json beside it; set `RestorePackagesWithLockFile` "
+                "to true to create one"
+            )
+        elif lock not in read_ok:
+            reason = (
+                "the packages.lock.json beside it could not be read; "
+                "its dependencies were not inspected"
+            )
+        else:
+            continue
+        reasons.append(f"{path}: {reason}")
+    return reasons
+
+
 def _go_sum_reasons(discovery: _Discovery) -> list[str]:
     """Why each go.sum leaves something unread; nothing for a covered one.
 
@@ -1143,6 +1187,7 @@ def inspect_github_repo(
         # No lockfile was read, so no package.json is covered by a workspace.
         coverage_reasons.extend(reason for _path, reason in discovery.pending_package_json)
         coverage_reasons.extend(_go_sum_reasons(discovery))
+        coverage_reasons.extend(_csproj_reasons(discovery, set()))
         scope = discovery_scope(repo, default_branch, commit_sha, discovery, 0)
         if not coverage_reasons:
             return RepoInspection(
@@ -1167,10 +1212,13 @@ def inspect_github_repo(
     all_deps: list[dict[str, Any]] = []
     all_skipped: list[str] = []
     files_read = 0
+    read_ok: set[str] = set()
     for file_info in discovery.files:
         deps, skipped, readable = parse_dependency_file(repo, file_info, token)
         files_read += readable
-        if not readable:
+        if readable:
+            read_ok.add(file_info["path"])
+        else:
             coverage_reasons.extend(skipped)
         for dep in deps:
             dep["repository_branch"] = default_branch
@@ -1185,6 +1233,7 @@ def inspect_github_repo(
         if path.rpartition("/")[0] not in members:
             coverage_reasons.append(reason)
     coverage_reasons.extend(_go_sum_reasons(discovery))
+    coverage_reasons.extend(_csproj_reasons(discovery, read_ok))
 
     # A `-r` / `-c` include pulls in lines this run read only if the target
     # was itself inspected; anything else is unknown, so coverage is PARTIAL.
