@@ -553,7 +553,7 @@ Deliberately *not* on the roadmap: becoming an EOL database, a generic SCA or a 
 |---|---|---|
 | **OpenPulse** | Can we trust this dependency, and does an upstream change affect us? | Research software, released |
 | [SafeAI](https://github.com/IkarusAILabs/SafeAI) ([page](https://ikaruslabs.net/safeai)) | What could this AI agent do, and what changed? | Early preview, released |
-| [TrapAI](https://github.com/IkarusAILabs/TrapAI) | Did an AI agent touch something that no legitimate work needs? | Early (0.1.0). Works on Linux and Windows (tested on Windows Server only). Source is public, no licence yet |
+| [TrapAI](https://github.com/IkarusAILabs/TrapAI) | Did an AI agent touch something that no legitimate work needs? | Early (0.1.0). Works on Linux and Windows (tested in CI on Windows Server and Windows 11, not yet on an everyday PC). Apache-2.0 |
 | [HaltAI](https://github.com/IkarusAILabs/HaltAI) ([page](https://ikaruslabs.net/haltai)) | Can operators contain an AI workload, and verify it? | Research prototype. Drills are simulated; the emergency commands are planned |
 | [RobotID](https://github.com/IkarusAILabs/RobotID) ([page](https://ikaruslabs.net/robotid)) | What evidence supports a claim about a robot? | Robot profiles are online; a marketplace is in development |
 
