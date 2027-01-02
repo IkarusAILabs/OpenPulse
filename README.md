@@ -563,6 +563,8 @@ Deliberately *not* on the roadmap: becoming an EOL database, a generic SCA or a 
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md): setup, what reviewers look for, and how to sign off your commits. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+No code needed: ask or debate in [Discussions](https://github.com/IkarusAILabs/OpenPulse/discussions), [test OpenPulse](https://github.com/IkarusAILabs/OpenPulse/issues/486) on packages that you know, or [review its methods independently](https://github.com/IkarusAILabs/OpenPulse/issues/485). OpenPulse is part of the [Ikarus Open Research Community](https://github.com/IkarusAILabs/SafeAI/blob/main/docs/community/README.md).
+
 Evidence-first means contributions are easy to review:
 
 1. **Add a collector:** subclass `collectors/base.py`, add pure `parse_*` functions and offline fixture tests. Network failures must return `error` dicts, never raise.
