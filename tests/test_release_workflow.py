@@ -52,7 +52,7 @@ def test_every_action_is_pinned_by_commit_sha(workflow):
             assert re.search(r"# v\d", line), f"pinned action without its version comment: {line}"
 
 
-def test_attests_every_file_and_never_replaces_or_publishes_elsewhere(workflow):
+def test_attests_every_file_and_never_replaces(workflow):
     steps = [s for job in workflow["jobs"].values() for s in job["steps"]]
     provenance = [
         s for s in steps if s.get("uses", "").startswith("actions/attest-build-provenance@")
@@ -60,10 +60,32 @@ def test_attests_every_file_and_never_replaces_or_publishes_elsewhere(workflow):
     assert provenance and provenance[0]["with"]["subject-path"] == "dist/*"
     commands = "\n".join(s.get("run", "") for s in steps)
     assert "--clobber" not in commands  # a re-run never swaps attested files
-    assert "pypi" not in commands.lower() and "twine" not in commands  # decision 7 is open
+    assert "twine" not in commands  # PyPI uploads go through the `pypi` job only
     assert "--require-hashes -r .github/ci-tools.lock" in commands
     checkouts = [s for s in steps if s.get("uses", "").startswith("actions/checkout@")]
     assert all(s["with"]["persist-credentials"] is False for s in checkouts)
+
+
+def test_pypi_gets_the_attested_files_last_and_without_a_token(workflow):
+    """Decision 7: Trusted Publishing only, of the files the release attested."""
+    job = workflow["jobs"]["pypi"]
+    assert job["permissions"] == {"id-token": "write"}
+    assert job["environment"]["name"] == "pypi"  # part of the publisher PyPI trusts
+    assert set(job["needs"]) == {"build", "attest", "publish"}  # PyPI uploads are final
+    assert "secrets." not in WORKFLOW.read_text(encoding="utf-8")
+    download, keep, upload = job["steps"]
+    assert download["uses"].startswith("actions/download-artifact@")
+    assert download["with"] == {"name": "release-dist", "path": "dist"}
+    assert "cp dist/*.whl dist/*.tar.gz upload/" in keep["run"]
+    assert upload["uses"].startswith("pypa/gh-action-pypi-publish@")
+    assert upload["with"] == {"packages-dir": "upload/"}  # no password, no skip-existing
+    uploads = [
+        name
+        for name, other in workflow["jobs"].items()
+        for step in other["steps"]
+        if "pypi-publish@" in step.get("uses", "")
+    ]
+    assert uploads == ["pypi"]
 
 
 def test_tag_must_match_the_package_version():

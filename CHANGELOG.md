@@ -10,6 +10,8 @@ All notable changes to OpenPulse. Versions follow semver; while the project is `
 
   **Upgrade note:** `check --github-repo` checks packages it did not check before in such repositories, so `--fail-on` can fail where it passed. Coverage can go from PARTIAL to COMPLETE.
 
+- **Releases can go to PyPI as `ikarus-openpulse`.** After the GitHub release, `release.yml` uploads the same sdist and wheel through Trusted Publishing, so no token is stored. The README's links now work on the PyPI page, and the package links to its repository, documentation and changelog. Nothing is on PyPI yet: keep installing from the pinned release tag.
+
 ### Changed
 
 - **Repository inspection names 25 more kinds of dependency file it does not read** ([#470](https://github.com/IkarusAILabs/OpenPulse/issues/470)). A repository with a `requirements.txt` and a `Gemfile.lock` read COMPLETE, and nothing said that the Ruby half was not inspected. Coverage is now PARTIAL, with the file's name as the reason, for:

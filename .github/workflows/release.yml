@@ -4,7 +4,10 @@ name: release
 # the tagged tree with hash-locked tools, refuses a tag that disagrees with
 # the package version, regenerates the deterministic SBOM, attests build
 # provenance for every file, and attaches them all to the GitHub release.
-# Nothing is published to PyPI (owner decision 7 in docs/NEXT_PHASES.md).
+# Last, the same sdist and wheel go to PyPI as `ikarus-openpulse` through
+# Trusted Publishing (owner decision 7 in docs/NEXT_PHASES.md): no token is
+# stored. PyPI must have a publisher for this repository, `release.yml` and
+# the `pypi` environment, or only the `pypi` job fails.
 on:
   push:
     tags: ['v*']
@@ -98,3 +101,25 @@ jobs:
             test -s "$RUNNER_TEMP/notes.md"
             gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" dist/*
           fi
+  pypi:
+    # After the GitHub release: a version on PyPI can never be uploaded again.
+    needs: [build, attest, publish]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/ikarus-openpulse/
+    # id-token only, for Trusted Publishing. This job runs no project code.
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: release-dist, path: dist}
+      # PyPI takes only the sdist and wheel, not the SBOM or SHA256SUMS.
+      - name: Keep only the sdist and wheel
+        run: |
+          mkdir upload
+          cp dist/*.whl dist/*.tar.gz upload/
+      # Threat: an upload token that leaks. The action trades the job's OIDC
+      # identity for a short-lived one and uploads signed attestations.
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with: {packages-dir: upload/}
