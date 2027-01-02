@@ -8,7 +8,7 @@ Status words: DONE, ACTIVE, NEXT, LATER, BLOCKED (waiting on a decision).
 
 - **Update 2026-12-31 (A7):** the September to December 2026 reports are corrected in `reports/`; the site is not yet. In Phase 16, A1, A2, A5 and A6's code still wait on decisions 7, 3, 23 and 24.
 - **Update 2026-12-29 (v0.27.2):** v0.27.2 stops `openpulse gate` from passing dependency files it did not read. Phase 16 is unchanged.
-- **Update 2026-12-28 (v0.27.1):** v0.27.1 closes gaps in the digest checks of `openpulse gate`. Phase 16 is unchanged.
+- **Update 2026-12-28 (v0.27.1):** v0.27.1 closes gaps in the digest checks of `openpulse gate`. It was prepared but never published; its changes first shipped in v0.27.2. Phase 16 is unchanged.
 - **Update 2026-12-28 (v0.27.0):** v0.27.0 "Asked and Answered" stops an unqueried package from reading as evaluated (#444). Phase 16 is unchanged.
 - **Update 2026-12-28 (v0.26.0):** v0.26.0 "Version Ranges Decide" fixes package-only `AFFECTED` results caused by `GIT` ranges (#436). Phase 16 is unchanged.
 - **Update 2026-12-21 (v0.25.0):** v0.25.0 "More Lockfiles" holds everything the 2026-12-19 update below lists as unreleased, plus the `yarn.lock` reader (#415), which completes #386, and the Community Watch Phase 1 pilot (#424, #430). Phase 16 is otherwise unchanged: A7 is NEXT, and A1, A2, A5 and A6's code wait on decisions 7, 3, 23 and 24.

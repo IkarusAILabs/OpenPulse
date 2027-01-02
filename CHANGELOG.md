@@ -70,6 +70,8 @@ A security release. `openpulse gate` passed two kinds of dependency file without
 
 ## 0.27.1 — 2026-12-28
 
+**Never published:** there is no `v0.27.1` tag or GitHub release. These changes first shipped in 0.27.2, so upgrade to that version or later.
+
 A security release. `openpulse gate` passed lockfile changes that its documentation says it stops. No evidence-contract version change.
 
 **Who is affected:** anyone who relies on `openpulse gate`, the pre-commit hook or the Action's `gate` input to catch changed lockfile hashes. The uv, Pipfile, pnpm and Yarn gap is in 0.25.0 to 0.27.0 (earlier releases did not read those formats, so nothing in them was checked); the others are older. After upgrading, run the gate once without `--base-ref` on the lockfiles you already merged. Known-malicious, blocklist and the other trust checks did run on these lockfiles, except on a `pylock.toml`.
