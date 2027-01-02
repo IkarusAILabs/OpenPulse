@@ -326,7 +326,7 @@ The full list, including what an attacker with write access to local history can
 - **More is read:** `pnpm-lock.yaml` version 13.0, and pnpm, Bun and Yarn Berry workspace members through the root lockfile.
 - **The pre-commit hook runs on every npm and PyPI lockfile the gate reads.**
 
-**v0.27.1:** a security release for `openpulse gate`. Upgrade if you gate lockfiles.
+**v0.27.1 (never published, included in v0.27.2):** security fixes for `openpulse gate`. Upgrade to v0.27.2 if you gate lockfiles.
 
 - **Changed hashes that passed now fail:** in `uv.lock`, `Pipfile.lock`, `pnpm-lock.yaml` and `yarn.lock`, in npm v1 lockfiles, and in every copy of an npm package installed at several paths.
 - **Removed hashes fail too,** when there is a base to compare with.
@@ -538,7 +538,7 @@ tests/              # offline tests (no network in CI)
 
 Two tracks share one evidence model:
 
-- **Upstream change intelligence:** M1 Trusted Evidence ✅ → M2 Upstream Discovery ✅ → M3 Report Product ✅ → M4 Benchmark 🔨 (11 formalized scenarios) → M5 Dependency Context ✅ → M6 Early Warning 🔨 (ledger, digest, warnings, signed webhook delivery with retries, and the GitHub Action shipped) → M7 Network → M8 AI-mediated direction → M9 combined assurance experiment (research).
+- **Upstream change intelligence:** M1 Trusted Evidence ✅ → M2 Upstream Discovery 🔨 (acceptance cases met, work continues) → M3 Report Product 🔨 (monthly reports published, work continues) → M4 Benchmark 🔨 (11 formalized scenarios) → M5 Dependency Context ✅ → M6 Early Warning 🔨 (ledger, digest, warnings, signed webhook delivery with retries, and the GitHub Action shipped) → M7 Network → M8 AI-mediated direction → M9 combined assurance experiment (research).
 - **Track T, AI Dependency Trust Assurance:** identity and integrity checks (v0.12), agent trust evidence and contract 2.2 (v0.13), trust policy and measurements (v0.14), pre-install gates (v0.15), reputation indicators and contract 2.3 (v0.16), gate-to-install integrity (v0.17). The research questions, such as whether trust evidence changes what agents and people choose, remain open.
 
 Full sequence, principles and metrics: [`docs/ROADMAP.md`](docs/ROADMAP.md); research framing: [`docs/research/RESEARCH_ALIGNMENT.md`](docs/research/RESEARCH_ALIGNMENT.md).
