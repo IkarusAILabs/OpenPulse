@@ -552,6 +552,10 @@ the same directory when that file has `go 1.17` or later, because it then lists
 indirect modules too. Coverage is PARTIAL, with the reason, when the `go` line
 is older or missing, when a `replace` names another module (the build uses that
 one, and it is not inspected), or when there is no `go.mod` beside it.
+A `.csproj` is never read, because a `Version` in it is a minimum, not a pin.
+It is covered by a `packages.lock.json` in the same directory that was read.
+Coverage is PARTIAL, with the reason, when there is none, when it was not read,
+or when several `.csproj` files share the directory.
 Requirements variants (`requirements-*.txt`, `requirements_*.txt`,
 `constraints*.txt`, any `.txt` in a `requirements/` directory) are read
 with the requirements parser (v0.18.0 S2). A `-r` or `-c` include pulls
