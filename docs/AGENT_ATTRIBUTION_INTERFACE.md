@@ -110,7 +110,7 @@ Produced by OpenPulse for the same pull request. Draft shape:
 
 ## How it runs
 
-Both commands exist: OpenPulse's options since v0.24.0 (step 4, see *Implementation*), SafeAI's exporter on SafeAI's `main`, not yet in a SafeAI release (its D-3; SafeAI `docs/exports/agent-dependency-routes.md`).
+Both commands exist: OpenPulse's options since v0.24.0 (step 4, see *Implementation*), SafeAI's exporter since SafeAI v2.18.0 (its D-3; SafeAI `docs/exports/agent-dependency-routes.md`).
 
 ```bash
 safeai scan . --manifest safeai-manifest.json            # SafeAI, in the pull request's checkout
