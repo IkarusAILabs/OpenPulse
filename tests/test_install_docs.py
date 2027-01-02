@@ -30,6 +30,21 @@ def test_distribution_name_matches_pyproject():
     assert project["scripts"]["openpulse"] == "cli.main:cli"  # the command keeps its name
 
 
+def test_readme_links_work_on_pypi():
+    """PyPI shows the README without the repository, so relative file links break there.
+
+    Links to this repository must still name a path that exists in it.
+    """
+    links = re.findall(r"\]\(([^)\s]+)", (REPO / "README.md").read_text(encoding="utf-8"))
+    assert links
+    relative = [link for link in links if not link.startswith(("https://", "#"))]
+    assert relative == [], relative
+    main = re.compile(r"https://github\.com/IkarusAILabs/OpenPulse/(blob|tree)/main/([^#]+)")
+    for kind, path in (m.groups() for m in map(main.match, links) if m):
+        target = REPO / path
+        assert target.is_dir() if kind == "tree" else target.is_file(), path
+
+
 def test_no_doc_code_block_installs_the_pypi_openpulse_project():
     offenders = []
     for doc in DOCS:

@@ -16,6 +16,14 @@ dependencies = [
   "click>=8.5.0",
 ]
 
+# Shown on the PyPI page. `Source` is also what links the package to its repository.
+[project.urls]
+Homepage = "https://openpulse.ikaruslabs.net"
+Source = "https://github.com/IkarusAILabs/OpenPulse"
+Documentation = "https://github.com/IkarusAILabs/OpenPulse/tree/main/docs"
+Changelog = "https://github.com/IkarusAILabs/OpenPulse/blob/main/CHANGELOG.md"
+Issues = "https://github.com/IkarusAILabs/OpenPulse/issues"
+
 # Explicit package list (pinned against find_packages by
 # tests/test_packaging.py) so the runtime data directories can ship as
 # packages too: `data/` (catalog, seed, curated events) and `schemas/`
