@@ -2,6 +2,30 @@
 
 Thank you for helping. OpenPulse tells people whether a dependency is affected, so a wrong answer given with confidence is the worst bug we can ship. Most of the rules below follow from that.
 
+## What OpenPulse does, and what it does not claim
+
+OpenPulse collects cited evidence for decisions about dependencies, before and after you install them. It does not analyse code for malicious behaviour, and it never says that a package is safe. No independent evaluation has been carried out yet. See [Known limits](README.md#known-limits).
+
+## Ways to take part
+
+| You are… | You could… |
+|---|---|
+| **A developer** | Take a [`good first issue`](https://github.com/IkarusAILabs/OpenPulse/labels/good%20first%20issue) |
+| **A security researcher** | Look for an input that makes OpenPulse wrong with confidence, and report it privately |
+| **An academic researcher** | [Review the rules or a protocol](https://github.com/IkarusAILabs/OpenPulse/issues/485), or run the open evaluation with your own team |
+| **A tester** | [Check packages that you know well](https://github.com/IkarusAILabs/OpenPulse/issues/486) |
+| **A technical writer** | Improve a guide that confused you |
+| **A practitioner** | Tell us which upstream change hurt you, and how you found out |
+
+| You want to… | Go to |
+|---|---|
+| Ask a technical question | [Discussions, Q&A](https://github.com/IkarusAILabs/OpenPulse/discussions/categories/q-a) |
+| Discuss a research idea | [Discussions, Ideas](https://github.com/IkarusAILabs/OpenPulse/discussions/categories/ideas), for example [an independent benchmark for dependency trust](https://github.com/IkarusAILabs/OpenPulse/discussions/484). Once it is concrete, use the *Research contribution* form |
+| Report a bug or a wrong result | The [issue forms](https://github.com/IkarusAILabs/OpenPulse/issues/new/choose) |
+| Report a test or a reproduction | The *Independent evaluation result* form |
+
+OpenPulse is part of the [Ikarus Open Research Community](https://github.com/IkarusAILabs/SafeAI/blob/main/docs/community/README.md), which has shared [governance rules](https://github.com/IkarusAILabs/SafeAI/blob/main/docs/community/GOVERNANCE.md) on credit, conflicts of interest and decisions.
+
 ## Before you start
 
 - **Small fix or a labelled issue:** open a pull request directly. Good places to start are labelled [`good first issue`](https://github.com/IkarusAILabs/OpenPulse/labels/good%20first%20issue).

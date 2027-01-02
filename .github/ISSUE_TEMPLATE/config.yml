@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Report a vulnerability
+  - name: "Report a vulnerability"
     url: https://github.com/IkarusAILabs/OpenPulse/security/advisories/new
-    about: Private report. This includes inputs that make OpenPulse confidently wrong.
+    about: "Private report. This includes inputs that make OpenPulse confidently wrong."
+  - name: "Question or open debate"
+    url: https://github.com/IkarusAILabs/OpenPulse/discussions
+    about: "Ask for help, discuss an idea or propose a research question before it is concrete."
